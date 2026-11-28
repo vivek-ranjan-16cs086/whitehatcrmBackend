@@ -15,6 +15,51 @@ class ApiLeadAuthorizationTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_follow_up_list_defaults_to_follow_up_and_combines_optional_filters(): void
+    {
+        $admin = User::factory()->create()->assignRole(Role::create(['name' => 'super-admin', 'guard_name' => 'web']));
+        $assignee = User::factory()->create();
+        $default = Lead::create(['name' => 'Pending', 'assigned_to' => $assignee->id, 'status' => 'follow_up']);
+        $attributes = [
+            'name' => 'Expired', 'assigned_to' => $assignee->id, 'status' => 'follow_up_expired',
+            'type' => 'warm', 'visit_status' => 'scheduled', 'visit_date' => '2026-11-30',
+            'follow_up_date' => '2026-11-28 18:30:00',
+        ];
+        $match = Lead::create($attributes);
+        foreach ([
+            'assigned_to' => $admin->id, 'type' => 'cold', 'visit_status' => 'visited',
+            'visit_date' => '2026-12-01', 'follow_up_date' => '2026-11-29 18:30:00',
+        ] as $field => $value) {
+            Lead::create(array_replace($attributes, [$field => $value]));
+        }
+
+        $this->actingAs($admin, 'api')->getJson('/api/v1/followup-leads')
+            ->assertOk()->assertJsonPath('data.total', 1)->assertJsonPath('data.leads.0.id', $default->id);
+
+        $filters = [
+            'status' => 'follow_up_expired', 'assigned_to' => $assignee->id, 'type' => 'warm',
+            'visit_status' => 'scheduled', 'visit_date' => '2026-11-30', 'follow_up_date' => '2026-11-28',
+            'per_page' => 1,
+        ];
+        $this->getJson('/api/v1/followup-leads?'.http_build_query($filters))
+            ->assertOk()->assertJsonPath('data.total', 1)->assertJsonPath('data.leads.0.id', $match->id)
+            ->assertJsonPath('data.per_page', 1);
+        $this->getJson('/api/v1/followup-leads?visit_date=2026-02-30')
+            ->assertUnprocessable()->assertJsonValidationErrors('visit_date');
+    }
+
+    public function test_follow_up_assignee_filter_cannot_expand_personal_scope(): void
+    {
+        $user = $this->userWithLeadViewPermission();
+        $other = User::factory()->create();
+        $own = Lead::create(['name' => 'My lead', 'assigned_to' => $user->id, 'status' => 'follow_up_expired']);
+        Lead::create(['name' => 'Private lead', 'assigned_to' => $other->id, 'status' => 'follow_up_expired']);
+
+        $this->actingAs($user, 'api')
+            ->getJson('/api/v1/followup-leads?status=follow_up_expired&assigned_to='.$other->id)
+            ->assertOk()->assertJsonPath('data.total', 1)->assertJsonPath('data.leads.0.id', $own->id);
+    }
+
     public function test_source_and_visit_filters_work_individually_together_and_on_both_routes(): void
     {
         $user = $this->userWithLeadViewPermission();

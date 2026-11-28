@@ -571,9 +571,16 @@ class LeadController extends BaseController
 		return response()->json(['success' => true, 'data' => $data]);
 	}
 
-	public function getStatusList()
+	public function getStatusList(Request $request, LeadEnumOptions $options): JsonResponse
 	{
-		$formattedStatus = app(LeadEnumOptions::class)->options('status');
+		$filters = $request->validate(['type' => 'nullable|in:follow_up']);
+		$formattedStatus = $options->options('status');
+
+		if (($filters['type'] ?? null) === 'follow_up') {
+			$formattedStatus = array_values(array_filter($formattedStatus, fn (array $status) =>
+				in_array($status['value'], ['follow_up', 'follow_up_expired', 'follow_up_complete'], true)
+			));
+		}
 
 		return response()->json([
 			'success' => true,
@@ -1380,25 +1387,41 @@ class LeadController extends BaseController
 	} 
 
     //followup leads
-    public function getFollowUp(Request $request)
+    public function getFollowUp(Request $request, LeadEnumOptions $options): JsonResponse
 	{
+		$filters = $request->validate([
+			'status' => ['nullable', 'string', $options->rule('status')],
+			'assigned_to' => ['nullable', 'integer', 'min:1'],
+			'user_id' => ['nullable', 'integer', 'min:1'],
+			'follow_up_date' => ['nullable', 'date_format:Y-m-d'],
+			'type' => ['nullable', 'string', $options->rule('type')],
+			'visit_status' => ['nullable', 'string', $options->rule('visit_status')],
+			'visit_date' => ['nullable', 'date_format:Y-m-d'],
+			'per_page' => ['nullable', 'integer', 'min:1'],
+		]);
+
 		try {
 
-			$perPage = $request->get('per_page', 10);
-			$user = auth()->user();
-			$userId = $request->get('user_id');
+			$perPage = $filters['per_page'] ?? 10;
+			$user = $request->user('api');
+			$assignee = $user->canViewAllLeads()
+				? ($filters['assigned_to'] ?? $filters['user_id'] ?? null)
+				: $user->id;
 
-			$query = Lead::with([
-				'assignedUser:id,name'
-			])
-			->whereNotNull('assigned_to')
-			->where('status', 'follow_up');
+			$query = Lead::with('assignedUser:id,name')
+				->whereNotNull('assigned_to')
+				->where('status', $filters['status'] ?? 'follow_up')
+				->when($assignee !== null, fn ($query) => $query->where('assigned_to', $assignee));
 
-			if (!$user->canViewAllLeads()) {
-				$query->where('assigned_to', $user->id);
+			foreach (['type', 'visit_status'] as $field) {
+				if (isset($filters[$field])) {
+					$query->where($field, $filters[$field]);
+				}
 			}
-			if ($user->canViewAllLeads() && !empty($userId)) {
-				$query->where('assigned_to', $userId);
+			foreach (['follow_up_date', 'visit_date'] as $field) {
+				if (isset($filters[$field])) {
+					$query->whereDate($field, $filters[$field]);
+				}
 			}
 
 			$leads = $query->latest()->paginate($perPage);

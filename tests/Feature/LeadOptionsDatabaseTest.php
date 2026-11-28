@@ -69,6 +69,21 @@ class LeadOptionsDatabaseTest extends TestCase
             ->assertJsonPath('data.status', $response->json('data.status.options'));
     }
 
+    public function test_status_list_can_return_only_follow_up_statuses(): void
+    {
+        $allStatuses = $this->getJson('/api/v1/status-list')->assertOk()->json('data.status');
+        $this->assertContains(['label' => 'In Process', 'value' => 'in_process'], $allStatuses);
+
+        $response = $this->getJson('/api/v1/status-list?type=follow_up')->assertOk();
+
+        $this->assertEqualsCanonicalizing(
+            ['follow_up', 'follow_up_expired', 'follow_up_complete'],
+            array_column($response->json('data.status'), 'value')
+        );
+        $this->getJson('/api/v1/status-list?type=follow-ups')
+            ->assertUnprocessable()->assertJsonValidationErrors('type');
+    }
+
     public function test_reasons_match_the_api_without_counting_saved_leads(): void
     {
         $expected = ['Plot or Villa', 'Budget', 'Location', 'Ready To Move', 'Rent', 'Invalid Mobile Number', 'Others', 'Switch Off'];
