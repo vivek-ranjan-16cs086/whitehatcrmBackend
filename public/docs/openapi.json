@@ -1597,6 +1597,7 @@
                         "date",
                         "unread_notifications",
                         "cards",
+                        "follow_up_counts",
                         "decision_focus",
                         "next_best_actions"
                       ],
@@ -1660,6 +1661,18 @@
                               },
                               "label": { "type": "string" },
                               "value": { "type": "integer" }
+                            }
+                          }
+                        },
+                        "follow_up_counts": {
+                          "type": "array",
+                          "description": "Counts for pending, expired, and completed follow-ups in the same assignment scope as /followup-leads. Includes zero counts. The Follow-ups card shows their sum.",
+                          "items": {
+                            "type": "object",
+                            "required": ["status", "count"],
+                            "properties": {
+                              "status": { "type": "string", "enum": ["follow_up", "follow_up_expired", "follow_up_complete"] },
+                              "count": { "type": "integer", "minimum": 0 }
                             }
                           }
                         },

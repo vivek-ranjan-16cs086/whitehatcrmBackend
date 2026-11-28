@@ -26,6 +26,11 @@ class HomeController extends BaseController
             ->groupBy('status')
             ->get();
         $statusCounts = $leadCounts->pluck('total', 'status');
+        $assignedStatusCounts = $leadCounts->pluck('assigned', 'status');
+        $followUpCounts = array_map(fn (string $status) => [
+            'status' => $status,
+            'count' => (int) $assignedStatusCounts->get($status, 0),
+        ], Lead::FOLLOW_UP_STATUSES);
         $total = (int) $leadCounts->sum('total');
         $assigned = (int) $leadCounts->sum('assigned');
         $booked = (int) $statusCounts->get('booked', 0);
@@ -41,9 +46,9 @@ class HomeController extends BaseController
             ...($team ? [['key' => 'unassigned_leads', 'label' => 'Unassigned Leads', 'value' => $total - $assigned]] : []),
             ...(!$team ? [['key' => 'booked_leads', 'label' => 'Booked Leads', 'value' => $booked]] : []),
             ['key' => 'active_leads', 'label' => 'Active Leads', 'value' => $active],
-            ['key' => 'followups', 'label' => 'Follow-ups', 'value' => (int) $statusCounts->get('follow_up', 0)],
+            ['key' => 'followups', 'label' => 'Follow-ups', 'value' => array_sum(array_column($followUpCounts, 'count'))],
             ...($team ? [
-                ['key' => 'expired_leads', 'label' => 'Expired Follow-ups', 'value' => (int) $statusCounts->get('follow_up_expired', 0)],
+                ['key' => 'expired_leads', 'label' => 'Expired Follow-ups', 'value' => (int) $assignedStatusCounts->get('follow_up_expired', 0)],
                 ['key' => 'booked_leads', 'label' => 'Booked Leads', 'value' => $booked],
             ] : []),
             ['key' => 'performance_percentage', 'label' => 'Performance & Ranking', 'value' => $conversion],
@@ -62,6 +67,7 @@ class HomeController extends BaseController
             'date' => $now->toDateString(),
             'unread_notifications' => Notification::where('user_id', $user->id)->where('is_read', false)->count(),
             'cards' => $cards,
+            'follow_up_counts' => $followUpCounts,
             'decision_focus' => $team ? $pipeline->getMetrics($user) : null,
             'next_best_actions' => [
                 'due_followups' => [

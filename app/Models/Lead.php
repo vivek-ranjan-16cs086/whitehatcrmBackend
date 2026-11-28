@@ -12,6 +12,8 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 
 class Lead extends Model
 {
+    public const FOLLOW_UP_STATUSES = ['follow_up', 'follow_up_expired', 'follow_up_complete'];
+
     use HasModelPermissions;
     use HasFactory;
     use SoftDeletes;

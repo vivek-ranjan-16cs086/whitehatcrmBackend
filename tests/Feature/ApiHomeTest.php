@@ -29,6 +29,7 @@ class ApiHomeTest extends TestCase
         $sales = $this->viewer('sales');
         $other = User::factory()->create();
         Lead::create(['name' => 'My follow-up', 'status' => 'follow_up', 'assigned_to' => $sales->id, 'follow_up_date' => now()->addHour()]);
+        Lead::create(['name' => 'My completed follow-up', 'status' => 'follow_up_complete', 'assigned_to' => $sales->id]);
         Lead::create(['name' => 'Unassigned']);
         Lead::create(['name' => 'Other follow-up', 'status' => 'follow_up', 'assigned_to' => $other->id, 'follow_up_date' => now()->addHour()]);
         Notification::create(['user_id' => $sales->id, 'title' => 'Mine', 'message' => 'Test', 'type' => 'TEST', 'is_read' => false]);
@@ -40,11 +41,17 @@ class ApiHomeTest extends TestCase
             ->assertJsonPath('data.user.roles', ['sales'])
             ->assertJsonPath('data.scope', 'self')
             ->assertJsonPath('data.unread_notifications', 1)
+            ->assertJsonPath('data.follow_up_counts', [
+                ['status' => 'follow_up', 'count' => 1],
+                ['status' => 'follow_up_expired', 'count' => 0],
+                ['status' => 'follow_up_complete', 'count' => 1],
+            ])
             ->assertJsonPath('data.decision_focus', null)
             ->assertJsonPath('data.next_best_actions.due_followups.count', 1);
 
         $cards = array_column($response->json('data.cards'), 'value', 'key');
-        $this->assertSame(1, $cards['total_leads']);
+        $this->assertSame(2, $cards['total_leads']);
+        $this->assertSame(2, $cards['followups']);
         $this->assertArrayNotHasKey('unassigned_leads', $cards);
         $this->assertArrayNotHasKey('expired_leads', $cards);
     }
@@ -64,16 +71,23 @@ class ApiHomeTest extends TestCase
             ]);
         }
         Lead::create(['name' => 'Unassigned']);
-        Lead::create(['name' => 'Expired', 'status' => 'follow_up_expired', 'follow_up_date' => now()->subDay()]);
+        Lead::create(['name' => 'Expired', 'status' => 'follow_up_expired', 'assigned_to' => $admin->id, 'follow_up_date' => now()->subDay()]);
+        Lead::create(['name' => 'Unassigned completed', 'status' => 'follow_up_complete']);
 
         $response = $this->homeFor($admin)
             ->assertOk()
             ->assertJsonPath('data.scope', 'team')
+            ->assertJsonPath('data.follow_up_counts', [
+                ['status' => 'follow_up', 'count' => 0],
+                ['status' => 'follow_up_expired', 'count' => 1],
+                ['status' => 'follow_up_complete', 'count' => 0],
+            ])
             ->assertJsonPath('data.decision_focus.breakdown.overdue_followups', 1)
             ->assertJsonPath('data.next_best_actions.due_followups.scope', 'self');
         $cards = array_column($response->json('data.cards'), 'value', 'key');
-        $this->assertSame(4, $cards['total_leads']);
+        $this->assertSame(5, $cards['total_leads']);
         $this->assertSame(2, $cards['unassigned_leads']);
+        $this->assertSame(1, $cards['followups']);
         $this->assertSame(1, $cards['expired_leads']);
         $this->assertSame(2, $cards['weekly_visit_target']);
         $this->assertSame(2, $cards['weekly_booking_target']);
