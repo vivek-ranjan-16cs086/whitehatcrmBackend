@@ -22,6 +22,8 @@ use Illuminate\Support\Facades\Artisan;
 
 class LeadController extends BaseController
 {
+	private const FOLLOW_UP_STATUSES = ['follow_up', 'follow_up_expired', 'follow_up_complete'];
+
 	protected $leadService;
 	protected $notificationService; 
 
@@ -578,7 +580,7 @@ class LeadController extends BaseController
 
 		if (($filters['type'] ?? null) === 'follow_up') {
 			$formattedStatus = array_values(array_filter($formattedStatus, fn (array $status) =>
-				in_array($status['value'], ['follow_up', 'follow_up_expired', 'follow_up_complete'], true)
+				in_array($status['value'], self::FOLLOW_UP_STATUSES, true)
 			));
 		}
 
@@ -1390,7 +1392,7 @@ class LeadController extends BaseController
     public function getFollowUp(Request $request, LeadEnumOptions $options): JsonResponse
 	{
 		$filters = $request->validate([
-			'status' => ['nullable', 'string', $options->rule('status')],
+			'status' => ['nullable', 'string', \Illuminate\Validation\Rule::in(self::FOLLOW_UP_STATUSES)],
 			'assigned_to' => ['nullable', 'integer', 'min:1'],
 			'user_id' => ['nullable', 'integer', 'min:1'],
 			'follow_up_date' => ['nullable', 'date_format:Y-m-d'],
@@ -1410,7 +1412,7 @@ class LeadController extends BaseController
 
 			$query = Lead::with('assignedUser:id,name')
 				->whereNotNull('assigned_to')
-				->where('status', $filters['status'] ?? 'follow_up')
+				->whereIn('status', isset($filters['status']) ? [$filters['status']] : self::FOLLOW_UP_STATUSES)
 				->when($assignee !== null, fn ($query) => $query->where('assigned_to', $assignee));
 
 			foreach (['type', 'visit_status'] as $field) {

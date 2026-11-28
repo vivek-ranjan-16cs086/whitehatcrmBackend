@@ -1328,8 +1328,8 @@
           {
             "name": "status",
             "in": "query",
-            "description": "Lead status value from /lead-options.",
-            "schema": { "type": "string", "default": "follow_up" }
+            "description": "Filter to one follow-up status. Omit to include all three.",
+            "schema": { "type": "string", "enum": ["follow_up", "follow_up_expired", "follow_up_complete"] }
           },
           {
             "name": "follow_up_date",

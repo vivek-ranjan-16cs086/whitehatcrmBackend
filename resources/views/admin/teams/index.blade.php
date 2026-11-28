@@ -2,63 +2,148 @@
 
 @section('title', 'Team Management')
 @section('page-title', 'Team Management')
-@section('page-subtitle', 'Manage project teams and team leads')
 
 @section('content')
-@if($errors->any())
-    <div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>
-@endif
-<div class="card">
-    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-        <div class="d-flex flex-wrap align-items-center gap-3">
-            <h6 class="mb-0 fw-bold">Team Management</h6>
-            <form method="GET" action="{{ route('admin.teams.index') }}" class="d-flex gap-2">
-                <input name="search" type="search" class="form-control form-control-sm" value="{{ $search }}" placeholder="Search teams" aria-label="Search teams">
-                <button class="btn btn-outline-secondary btn-sm" type="submit" aria-label="Search"><i class="bi bi-search"></i></button>
-            </form>
+<section class="team-directory" aria-labelledby="teamDirectoryTitle">
+    @if($errors->any())
+        <div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>
+    @endif
+
+    <header class="team-directory-header">
+        <div class="team-directory-heading">
+            <span class="team-directory-icon"><i class="bi bi-people-fill" aria-hidden="true"></i></span>
+            <div>
+                <h1 id="teamDirectoryTitle">Teams</h1>
+                <p>Manage project assignments and team leads.</p>
+            </div>
         </div>
-        <div class="d-flex gap-2">
-            <button type="button" class="btn btn-primary btn-sm" id="addTeamButton" data-bs-toggle="modal" data-bs-target="#teamModal"><i class="bi bi-plus-lg me-1"></i>Add Team</button>
-            <a href="{{ route('admin.teams.index') }}" class="btn btn-outline-secondary btn-sm" aria-label="Refresh teams" title="Refresh teams"><i class="bi bi-arrow-clockwise"></i></a>
-        </div>
+        <button type="button" class="btn btn-light" id="addTeamButton" data-bs-toggle="modal" data-bs-target="#teamModal">
+            <i class="bi bi-plus-lg me-1" aria-hidden="true"></i> Add Team
+        </button>
+    </header>
+
+    <div class="team-directory-toolbar">
+        <p class="mb-0 fw-semibold">{{ number_format($teams->total()) }} {{ Str::plural('team', $teams->total()) }}{{ $search !== '' ? ' found' : '' }}</p>
+        <form method="GET" action="{{ route('admin.teams.index') }}" role="search" class="team-directory-search">
+            <div class="input-group">
+                <span class="input-group-text"><i class="bi bi-search" aria-hidden="true"></i></span>
+                <input name="search" type="search" class="form-control" value="{{ $search }}" placeholder="Team, project, or lead" aria-label="Search teams">
+                <button class="btn btn-outline-primary" type="submit">Search</button>
+            </div>
+            @if($search !== '')
+                <a class="btn btn-link" href="{{ route('admin.teams.index') }}">Clear</a>
+            @endif
+        </form>
     </div>
-    <div class="card-body">
-        <div class="table-responsive">
-            <table class="table table-striped align-middle">
-                <thead><tr><th>Name</th><th>Project</th><th>Team Lead</th><th>Actions</th></tr></thead>
-                <tbody>
-                @forelse($teams as $team)
-                    <tr>
-                        <td>{{ $team->name }}</td><td>{{ $team->project?->name ?? 'No project' }}</td><td>{{ $team->teamLead?->name ?? 'No team lead' }}</td>
-                        <td>
-                            <button type="button" class="btn btn-sm btn-outline-secondary js-edit-team" aria-label="Edit {{ $team->name }}" data-team="{{ json_encode($team->only('id', 'name', 'project_id', 'team_lead_id')) }}" data-bs-toggle="modal" data-bs-target="#teamModal"><i class="bi bi-pencil-square"></i></button>
-                            <form method="POST" action="{{ route('admin.teams.destroy', $team) }}" class="d-inline" onsubmit="return confirm('Delete this team?')">
-                                @csrf @method('DELETE')
-                                <button type="submit" class="btn btn-sm btn-outline-danger" aria-label="Delete {{ $team->name }}"><i class="bi bi-trash3"></i></button>
-                            </form>
-                        </td>
-                    </tr>
-                @empty
-                    <tr><td colspan="4" class="text-center text-muted py-4">No teams found.</td></tr>
-                @endforelse
-                </tbody>
-            </table>
+
+    @if($teams->isNotEmpty())
+        <ul class="team-directory-grid list-unstyled">
+            @foreach($teams as $team)
+                <li class="team-directory-card">
+                    <div class="team-card-heading">
+                        <span class="team-card-icon"><i class="bi bi-people" aria-hidden="true"></i></span>
+                        <h2>{{ $team->name }}</h2>
+                    </div>
+                    <dl class="team-card-details">
+                        <div>
+                            <dt><i class="bi bi-buildings" aria-hidden="true"></i> Project</dt>
+                            <dd>{{ $team->project?->name ?? 'No project assigned' }}</dd>
+                        </div>
+                        <div>
+                            <dt><i class="bi bi-person" aria-hidden="true"></i> Team lead</dt>
+                            <dd>{{ $team->teamLead?->name ?? 'No team lead assigned' }}</dd>
+                        </div>
+                    </dl>
+                    <div class="team-card-actions">
+                        <button type="button" class="btn btn-sm btn-outline-secondary js-edit-team" aria-label="Edit {{ $team->name }}"
+                            data-team="{{ json_encode($team->only('name', 'project_id', 'team_lead_id')) }}" data-url="{{ route('admin.teams.update', $team) }}"
+                            data-bs-toggle="modal" data-bs-target="#teamModal">
+                            <i class="bi bi-pencil me-1" aria-hidden="true"></i> Edit
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-danger js-delete-team" aria-label="Delete {{ $team->name }}"
+                            data-name="{{ $team->name }}" data-url="{{ route('admin.teams.destroy', $team) }}"
+                            data-bs-toggle="modal" data-bs-target="#deleteTeamModal">
+                            <i class="bi bi-trash3 me-1" aria-hidden="true"></i> Delete
+                        </button>
+                    </div>
+                </li>
+            @endforeach
+        </ul>
+    @else
+        <div class="team-directory-empty">
+            <span class="team-card-icon"><i class="bi bi-{{ $search !== '' ? 'search' : 'people' }}" aria-hidden="true"></i></span>
+            <h2>{{ $search !== '' ? 'No teams found' : 'No teams yet' }}</h2>
+            @if($search !== '')
+                <p>Try a different team name, project, or team lead.</p>
+            @else
+                <button type="button" class="btn btn-primary btn-sm mt-2" data-bs-toggle="modal" data-bs-target="#teamModal">Add Team</button>
+            @endif
         </div>
-        <div class="d-flex justify-content-between align-items-center"><span class="text-muted">{{ $teams->total() }} total</span>{{ $teams->links('pagination.admin-compact') }}</div>
-    </div>
-</div>
-<div class="modal fade" id="teamModal" tabindex="-1" aria-labelledby="teamModalTitle" aria-hidden="true">
+    @endif
+
+    @if($teams->hasPages())
+        <div class="team-directory-pagination">
+            <span>{{ $teams->firstItem() ?? 0 }}–{{ $teams->lastItem() ?? 0 }} of {{ $teams->total() }} teams</span>
+            {{ $teams->links('pagination.admin-compact') }}
+        </div>
+    @endif
+</section>
+
+<div class="modal fade team-directory-modal" id="teamModal" tabindex="-1" aria-labelledby="teamModalTitle" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <form method="POST" action="{{ route('admin.teams.store') }}" class="modal-content" id="teamForm">
             @csrf
             <input type="hidden" name="_method" id="teamMethod" value="POST">
-            <div class="modal-header"><h5 class="modal-title" id="teamModalTitle">Add Team</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
-            <div class="modal-body">
-                <div class="mb-3"><label for="teamName" class="form-label">Name</label><input id="teamName" name="name" class="form-control" maxlength="255" required></div>
-                <div class="mb-3"><label for="teamProject" class="form-label">Project</label><select id="teamProject" name="project_id" class="form-select" required><option value="">Select project</option>@foreach($projects as $project)<option value="{{ $project->id }}">{{ $project->name }}</option>@endforeach</select></div>
-                <div class="mb-3"><label for="teamLead" class="form-label">Team Lead</label><select id="teamLead" name="team_lead_id" class="form-select" required><option value="">Select team lead</option>@foreach($users as $user)<option value="{{ $user->id }}">{{ $user->name }}</option>@endforeach</select></div>
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" id="teamModalTitle">Add Team</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
-            <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-primary">Save Team</button></div>
+            <div class="modal-body d-grid gap-3">
+                <div>
+                    <label for="teamName" class="form-label">Team name</label>
+                    <input id="teamName" name="name" class="form-control" maxlength="255" required>
+                </div>
+                <div>
+                    <label for="teamProject" class="form-label">Project</label>
+                    <select id="teamProject" name="project_id" class="form-select" required>
+                        <option value="">Select project</option>
+                        @foreach($projects as $project)
+                            <option value="{{ $project->id }}">{{ $project->name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div>
+                    <label for="teamLead" class="form-label">Team lead</label>
+                    <select id="teamLead" name="team_lead_id" class="form-select" required>
+                        <option value="">Select team lead</option>
+                        @foreach($users as $user)
+                            <option value="{{ $user->id }}">{{ $user->name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-primary">Save Team</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="modal fade team-directory-modal" id="deleteTeamModal" tabindex="-1" aria-labelledby="deleteTeamTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form method="POST" class="modal-content" id="deleteTeamForm">
+            @csrf
+            @method('DELETE')
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" id="deleteTeamTitle">Delete Team</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">Delete <strong id="deleteTeamName"></strong>?</div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-danger" id="confirmDeleteTeam" disabled>Delete Team</button>
+            </div>
         </form>
     </div>
 </div>
@@ -66,23 +151,33 @@
 
 @push('scripts')
 <script>
+    const teamForm = document.getElementById('teamForm');
     const teamStoreUrl = @json(route('admin.teams.store'));
-    document.getElementById('addTeamButton').addEventListener('click', function () {
-        document.getElementById('teamForm').reset();
-        document.getElementById('teamForm').action = teamStoreUrl;
-        document.getElementById('teamMethod').value = 'POST';
-        document.getElementById('teamModalTitle').textContent = 'Add Team';
+    const teamName = document.getElementById('teamName');
+    const teamModal = document.getElementById('teamModal');
+
+    teamModal.addEventListener('show.bs.modal', function (event) {
+        const button = event.relatedTarget;
+        const team = button?.dataset.team ? JSON.parse(button.dataset.team) : null;
+
+        teamForm.reset();
+        teamForm.action = team ? button.dataset.url : teamStoreUrl;
+        document.getElementById('teamMethod').value = team ? 'PUT' : 'POST';
+        document.getElementById('teamModalTitle').textContent = team ? 'Edit Team' : 'Add Team';
+        if (team) {
+            teamName.value = team.name;
+            document.getElementById('teamProject').value = team.project_id ?? '';
+            document.getElementById('teamLead').value = team.team_lead_id ?? '';
+        }
     });
-    document.querySelectorAll('.js-edit-team').forEach(function (button) {
-        button.addEventListener('click', function () {
-            const team = JSON.parse(this.dataset.team);
-            document.getElementById('teamForm').action = teamStoreUrl + '/' + team.id;
-            document.getElementById('teamMethod').value = 'PUT';
-            document.getElementById('teamModalTitle').textContent = 'Edit Team';
-            document.getElementById('teamName').value = team.name;
-            document.getElementById('teamProject').value = team.project_id || '';
-            document.getElementById('teamLead').value = team.team_lead_id || '';
-        });
+    teamModal.addEventListener('shown.bs.modal', () => teamName.focus());
+
+    document.getElementById('deleteTeamModal').addEventListener('show.bs.modal', function (event) {
+        const button = event.relatedTarget;
+        const form = document.getElementById('deleteTeamForm');
+        form.action = button?.dataset.url ?? '';
+        document.getElementById('deleteTeamName').textContent = button?.dataset.name ?? '';
+        document.getElementById('confirmDeleteTeam').disabled = !button?.dataset.url;
     });
 </script>
 @endpush

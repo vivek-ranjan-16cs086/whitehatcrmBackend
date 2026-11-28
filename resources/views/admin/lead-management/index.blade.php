@@ -24,6 +24,15 @@
             <button type="button" id="leadCalendarToggle" class="btn btn-outline-secondary btn-sm" aria-haspopup="dialog" aria-expanded="false" aria-controls="leadCalendarPanel">
                 <i class="bi bi-calendar3" aria-hidden="true"></i> <span id="leadCalendarLabel">All dates</span> <i class="bi bi-chevron-down" aria-hidden="true"></i>
             </button>
+            <div class="d-flex align-items-center gap-2">
+                <label for="leadPageLength" class="small text-nowrap">Rows per page</label>
+                <select id="leadPageLength" class="form-select form-select-sm w-auto">
+                    <option value="20" selected>20</option>
+                    <option value="50">50</option>
+                    <option value="100">100</option>
+                    <option value="500">500</option>
+                </select>
+            </div>
         </div>
         <div id="leadCalendarPanel" class="lead-calendar-panel" role="dialog" aria-label="Filter leads by arrival date" hidden>
             <div class="lead-calendar-presets" aria-label="Quick date ranges">
@@ -661,7 +670,7 @@ d.open_lead_id = pendingLeadId;
 
             },
 
-            pageLength: 20,
+            pageLength: Number($('#leadPageLength').val()),
             lengthChange: false,
 
 			buttons: [
@@ -805,6 +814,10 @@ $(document).on('click', '#resetLeadFilters', function () {
 
 $(document).on('lead:date-range', function () {
     $('#leads-table').DataTable().ajax.reload(null, true);
+});
+
+$(document).on('change', '#leadPageLength', function () {
+    $('#leads-table').DataTable().page.len(Number(this.value)).draw();
 });
 //---
 	$(document).on('click', '.editBtn', function () {

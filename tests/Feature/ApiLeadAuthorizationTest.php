@@ -15,7 +15,7 @@ class ApiLeadAuthorizationTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_follow_up_list_defaults_to_follow_up_and_combines_optional_filters(): void
+    public function test_follow_up_list_includes_all_follow_up_statuses_and_combines_optional_filters(): void
     {
         $admin = User::factory()->create()->assignRole(Role::create(['name' => 'super-admin', 'guard_name' => 'web']));
         $assignee = User::factory()->create();
@@ -26,6 +26,8 @@ class ApiLeadAuthorizationTest extends TestCase
             'follow_up_date' => '2026-11-28 18:30:00',
         ];
         $match = Lead::create($attributes);
+        $completed = Lead::create(array_replace($attributes, ['status' => 'follow_up_complete']));
+        Lead::create(array_replace($attributes, ['status' => 'active']));
         foreach ([
             'assigned_to' => $admin->id, 'type' => 'cold', 'visit_status' => 'visited',
             'visit_date' => '2026-12-01', 'follow_up_date' => '2026-11-29 18:30:00',
@@ -34,7 +36,12 @@ class ApiLeadAuthorizationTest extends TestCase
         }
 
         $this->actingAs($admin, 'api')->getJson('/api/v1/followup-leads')
-            ->assertOk()->assertJsonPath('data.total', 1)->assertJsonPath('data.leads.0.id', $default->id);
+            ->assertOk()->assertJsonPath('data.total', 8)
+            ->assertJsonFragment(['id' => $default->id, 'status' => 'follow_up'])
+            ->assertJsonFragment(['id' => $completed->id, 'status' => 'follow_up_complete']);
+
+        $this->getJson('/api/v1/followup-leads?status=active')
+            ->assertUnprocessable()->assertJsonValidationErrors('status');
 
         $filters = [
             'status' => 'follow_up_expired', 'assigned_to' => $assignee->id, 'type' => 'warm',
