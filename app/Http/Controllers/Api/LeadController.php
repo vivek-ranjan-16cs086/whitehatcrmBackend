@@ -1461,7 +1461,7 @@ class LeadController extends BaseController
 			$query = Lead::dueForFollowUpReminder($notification->created_at);
 		} else {
 			$from = now()->toImmutable();
-			$query = Lead::dueForFollowUp($from, $from->addHours(12));
+			$query = Lead::dueForFollowUp($from, $from->addMinutes(30));
 		}
 
 		$leads = $query->where('assigned_to', $userId)

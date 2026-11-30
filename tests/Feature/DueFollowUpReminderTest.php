@@ -79,19 +79,18 @@ class DueFollowUpReminderTest extends TestCase
         $user = User::factory()->create();
         $user->givePermissionTo(Permission::create(['name' => 'view.lead', 'guard_name' => 'web']));
         $first = $this->lead($user, 0);
-        foreach ([11, 5, 4, 3, 2] as $hours) {
-            $this->lead($user, $hours);
-        }
+        $this->lead($user, 0)->update(['follow_up_date' => now()->addMinutes(15)]);
+        $this->lead($user, 0)->update(['follow_up_date' => now()->addMinutes(29)]);
         $this->lead($user, -1);
-        $this->lead($user, 12);
-        $this->lead($user, 1, 'deactive');
-        $this->lead(User::factory()->create(), 1);
+        $this->lead($user, 0)->update(['follow_up_date' => now()->addMinutes(30)]);
+        $this->lead($user, 0, 'deactive')->update(['follow_up_date' => now()->addMinutes(10)]);
+        $this->lead(User::factory()->create(), 0)->update(['follow_up_date' => now()->addMinutes(10)]);
 
         $this->getJson('/api/v1/due_followup_leads')->assertUnauthorized();
         $this->actingAs($user, 'api')
             ->getJson('/api/v1/due_followup_leads')
             ->assertOk()
-            ->assertJsonCount(6, 'data.leads')
+            ->assertJsonCount(3, 'data.leads')
             ->assertJsonPath('data.leads.0.id', $first->id);
     }
 
