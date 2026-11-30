@@ -99,6 +99,36 @@ class LeadMutationAuthorizationTest extends TestCase
         ]);
     }
 
+    public function test_one_save_records_one_timeline_event_and_keeps_its_note_and_follow_up_accessible(): void
+    {
+        $user = $this->userWithPermissions('lead-editor', ['view.lead', 'edit.lead']);
+        $admin = $this->userWithPermissions('super-admin', []);
+        $lead = Lead::create(['name' => 'Buyer', 'status' => 'active', 'assigned_to' => $user->id]);
+        $followUp = '2026-12-18 23:00:00';
+
+        $this->actingAs($user, 'api')
+            ->postJson('/api/v1/leads/update-lead-status/'.$lead->id, [
+                'status' => 'follow_up',
+                'follow_up_date' => $followUp,
+                'note' => 'Visit pending',
+            ])->assertOk();
+
+        $this->assertDatabaseCount('lead_timeline_events', 1);
+        $this->getJson('/api/v1/timeline/'.$lead->id)->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.title', "Status changed from active to follow_up\nFollow up at {$followUp}\nRemark: Visit pending");
+        $this->getJson('/api/v1/leads/'.$lead->id.'/comments')->assertOk()
+            ->assertJsonPath('data.0.title', 'Visit pending');
+        $this->getJson('/api/v1/leads/'.$lead->id.'/follow-ups')->assertOk()
+            ->assertJsonPath('data.follow_up_date', '18 Dec 2026, 11:00 PM');
+
+        $this->actingAs($admin, 'web')->getJson(route('lead-management.details', [$lead, 'section' => 'timeline']))
+            ->assertOk()
+            ->assertJsonCount(1, 'items')
+            ->assertJsonPath('items.0.message', "Status changed from active to follow_up\nRemark: Visit pending")
+            ->assertJsonPath('items.0.type', 'UPDATE');
+    }
+
     public function test_user_with_edit_permission_passes_authorization_before_validation(): void
     {
         $user = $this->userWithPermissions('lead-editor', ['edit.lead']);
