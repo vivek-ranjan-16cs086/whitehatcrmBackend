@@ -51,7 +51,7 @@ class EventController extends Controller
 		$user = auth()->user();
 		$this->ensureLeadAccessible($leadId, $user);
 		$events = LeadTimelineEvent::where('lead_id', $leadId)
-			->includingType('COMMENT')
+			->where('event_type', 'COMMENT')
 			->when(!$user->hasRole('super-admin', 'web'), function ($query) use ($user) {
 				$query->where('user_id', $user->id);
 			})
@@ -60,7 +60,7 @@ class EventController extends Controller
 
 		return response()->json([
 			'status' => true,
-			'data' => $events->map(fn($event) => $this->timelineTransform($event, true))
+			'data' => $events->map(fn($event) => $this->timelineTransform($event))
 		]);
 	} 
 	 
@@ -118,7 +118,7 @@ class EventController extends Controller
 		]);
 	}
 	 
-	private function timelineTransform($event, bool $commentOnly = false)
+	private function timelineTransform($event)
 	{
 		switch ($event->event_type) {
 			case 'COMMENT':
@@ -166,14 +166,6 @@ class EventController extends Controller
 				$title = $event->message;
 		}
 
-		if ($commentOnly) {
-			$type = 'Remark';
-			$title = $event->event_details['COMMENT'] ?? $event->message;
-		} elseif ($event->event_details) {
-			$type = 'Update';
-			$title = $event->summary();
-		}
-
 		return [
 			'id' => $event->id, 
 			'title' => $title,
@@ -189,7 +181,7 @@ class EventController extends Controller
 	{
 		$this->ensureLeadAccessible($leadId, auth()->user());
 		$event = LeadTimelineEvent::where('lead_id', $leadId)
-			->includingType('FOLLOW_UP')
+			->where('event_type', 'FOLLOW_UP')
 			->latest()
 			->first();
 
@@ -203,7 +195,7 @@ class EventController extends Controller
 				'user_id' => $event->user_id,
 				'user_name' => $event->user_name,
 				'user_role' => $event->user_role,
-				'event_type' => 'FOLLOW_UP',
+				'event_type' => $event->event_type,
 				'follow_up_date' => $event->follow_up_date?->format('d M Y, h:i A'),
 			]
 		]);
@@ -213,7 +205,7 @@ class EventController extends Controller
 	{
 		$this->ensureLeadAccessible($leadId, auth()->user());
 		$event = LeadTimelineEvent::where('lead_id', $leadId)
-			->includingType('FOLLOW_UP')
+			->where('event_type', 'FOLLOW_UP')
 			->latest()
 			->first();
 
@@ -238,7 +230,7 @@ class EventController extends Controller
 				'user_id' => $event->user_id,
 				'user_name' => $event->user_name,
 				'user_role' => $event->user_role,
-				'event_type' => 'FOLLOW_UP',
+				'event_type' => $event->event_type,
 				'follow_up_date' => $followUpDate,
 			]
 		]);

@@ -19,7 +19,6 @@ use App\Http\Resources\LeadResource;
 use App\Models\Notification;
 use App\Services\NotificationService; 
 use Illuminate\Support\Facades\Validator; 
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Artisan; 
 
 class LeadController extends BaseController
@@ -329,202 +328,228 @@ class LeadController extends BaseController
 	{
 			   
 			try {
-				return DB::transaction(function () use ($request, $id) {
-					$user = $request->user('api');
+				$user = $request->user('api');
 				
-					$lead = Lead::whereKey($id)->lockForUpdate()->first();
+				$lead = Lead::find($id);
 
-					if (!$lead) {
-						return response()->json([
-							'status' => false,
-							'message' => 'Lead not found'
-						], 404);
-					}
+				if (!$lead) {
+					return response()->json([
+						'status' => false,
+						'message' => 'Lead not found'
+					], 404);
+				}
 
-					if (
-						!$user->canViewAllLeads() &&
-						(string) $lead->assigned_to !== (string) $user->id
-					) {
-						return response()->json([
-							'status' => false,
-							'message' => 'Lead not found'
-						], 404);
-					}
+				if (
+					!$user->canViewAllLeads() &&
+					(string) $lead->assigned_to !== (string) $user->id
+				) {
+					return response()->json([
+						'status' => false,
+						'message' => 'Lead not found'
+					], 404);
+				}
                 
-					//if status is booked then user can not change status
-					if (
-						$lead->status === 'booked' &&
-						$request->has('status') &&
-						$request->status !== 'booked'
-					) {
-						return response()->json([
-							'status' => false,
-							'message' => 'Booked lead status cannot be changed.'
-						], 403);
-					}
+				//if status is booked then user can not change status 
+				if (
+					$lead->status === 'booked' &&
+					$request->has('status') &&
+					$request->status !== 'booked'
+				) {
+					return response()->json([
+						'status' => false,
+						'message' => 'Booked lead status cannot be changed.'
+					], 403);
+				} 
 				
-					$oldStatus = $lead->status;
-					$oldType = $lead->type;
-					$oldProjectId = $lead->project_id;
-					$oldVisitStatus = $lead->visit_status;
-					$oldVisitDate = $lead->visit_date;
-					// dd($request->all());
-					// Validation
-					$validator = Validator::make($request->all(), [
-						'visitStatus' => ['sometimes', 'string', app(LeadEnumOptions::class)->rule('visit_status')],
-						'visitDate'   => 'nullable|date|required_if:visitStatus,scheduled',
+				$oldStatus = $lead->status;
+				$oldType = $lead->type;
+				$oldProjectId = $lead->project_id;
+				$oldVisitStatus = $lead->visit_status;
+				$oldVisitDate = $lead->visit_date;
+				// dd($request->all());
+				// Validation
+				$validator = Validator::make($request->all(), [
+					'visitStatus' => ['sometimes', 'string', app(LeadEnumOptions::class)->rule('visit_status')],
+					'visitDate'   => 'nullable|date|required_if:visitStatus,scheduled',
 
-						'status' => ['sometimes', 'string', app(LeadEnumOptions::class)->rule('status')],
-						'type'   => ['sometimes', 'string', app(LeadEnumOptions::class)->rule('type')],
+					'status' => ['sometimes', 'string', app(LeadEnumOptions::class)->rule('status')],
+					'type'   => ['sometimes', 'string', app(LeadEnumOptions::class)->rule('type')],
 
-						'note'   => 'required|nullable|string',
-						'project_id' => 'sometimes|nullable|exists:projects,id',
+					'note'   => 'required|nullable|string',
+					'project_id' => 'sometimes|nullable|exists:projects,id',
 
-						'deactivate_reason' => ['sometimes', 'nullable', 'string', app(LeadEnumOptions::class)->rule('deactivate_reason')],
+					'deactivate_reason' => ['sometimes', 'nullable', 'string', app(LeadEnumOptions::class)->rule('deactivate_reason')],
 
-						'lead_source' => ['sometimes', 'nullable', 'string', app(LeadEnumOptions::class)->rule('lead_source')],
-						'budget.min' => 'sometimes|nullable|numeric|min:0',
-						'budget.max' => 'sometimes|nullable|numeric|gte:budget.min',
+					'lead_source' => ['sometimes', 'nullable', 'string', app(LeadEnumOptions::class)->rule('lead_source')],
+					'budget.min' => 'sometimes|nullable|numeric|min:0',
+					'budget.max' => 'sometimes|nullable|numeric|gte:budget.min',
 
-						'inventory' => ['sometimes', 'nullable', 'string', app(LeadEnumOptions::class)->rule('inventory')],
-						'follow_up_date' => 'sometimes|date',
-						'remarks' => 'nullable|string|required_if:status,follow_up_complete',
-						'sub_response_id' => 'nullable|exists:sub_responses,id',
+					'inventory' => ['sometimes', 'nullable', 'string', app(LeadEnumOptions::class)->rule('inventory')],
+					'follow_up_date' => 'sometimes|date',
+					'remarks' => 'nullable|string|required_if:status,follow_up_complete',
+					'sub_response_id' => 'nullable|exists:sub_responses,id',
 					
+				]);
+
+				if ($validator->fails()) {
+					return response()->json([
+						'status' => false,
+						'message' => 'Validation error',
+						'errors' => $validator->errors()
+					], 422);
+				}
+
+				if ($request->has('visitStatus')) {
+					$lead->visit_status = $request->visitStatus;
+
+					if ($request->visitStatus === 'not_scheduled') {
+						$lead->visit_date = null;
+					}
+				}
+
+				if ($request->has('visitDate')) {
+					$lead->visit_date = $request->visitDate;
+				}
+
+				if ($request->filled('follow_up_date')) {
+					$lead->follow_up_date = $request->follow_up_date;
+				}
+
+				if ($request->has('status')) {
+					$lead->status = $request->status;  
+				}
+
+				if ($request->has('project_id')) {
+					$lead->project_id = $request->project_id;
+				}
+
+				if ($request->has('status') && $request->status === 'deactive') {
+					$lead->deactivate_reason = $request->deactivate_reason;
+				} else {
+					$lead->deactivate_reason = null;
+				}
+
+				if ($request->has('type')) {
+					$lead->type = $request->type;
+				}
+
+				if ($request->has('lead_source')) {
+					$lead->lead_source = $request->lead_source;
+				}
+
+				if ($request->has('budget')) {
+					$lead->budget_min = $request->input('budget.min');
+					$lead->budget_max = $request->input('budget.max');
+				}
+
+				if ($request->has('inventory')) {
+					$lead->inventory = $request->inventory;
+				}
+
+				if ($request->has('remarks')) {
+					$lead->remarks = $request->remarks;
+				}
+				if ($request->filled('sub_response_id')) {
+					$lead->sub_response_id = $request->sub_response_id;
+				}
+
+				$lead->updated_by = $user->id;
+				$lead->save();
+				
+
+				// Status changed
+				if ($request->has('status') && $oldStatus != $lead->status) {
+					LeadTimelineEvent::create([
+						'lead_id' => $lead->id,
+						'user_id' => $user->id,
+						'user_name' => $user->name,
+						'user_role' => $user->getRoleNames()->first(),
+						'event_type' => 'STATUS',
+						'message' => "Status changed from {$oldStatus} to {$lead->status}",
+					]);
+				}
+
+				// Visit changed
+				if (
+					$oldVisitStatus != $lead->visit_status ||
+					$oldVisitDate != $lead->visit_date
+				) {
+					$visitStatusLabel = $lead->visit_status === null
+						? ''
+						: LeadEnumOptions::label('visit_status', $lead->visit_status);
+					LeadTimelineEvent::create([
+						'lead_id' => $lead->id,
+						'user_id' => $user->id,
+						'user_name' => $user->name,
+						'user_role' => $user->getRoleNames()->first(),
+						'event_type' => 'VISIT',
+						'message' => "Visit status updated to {$visitStatusLabel}" .
+							($lead->visit_date ? " on {$lead->visit_date}" : ''),
+					]);
+				}
+
+				// Type changed
+				if ($request->has('type') && $oldType != $lead->type) {
+					LeadTimelineEvent::create([
+						'lead_id' => $lead->id,
+						'user_id' => $user->id,
+						'user_name' => $user->name,
+						'user_role' => $user->getRoleNames()->first(),
+						'event_type' => 'TYPE',
+						'message' => "Lead type updated to {$lead->type}",
+					]);
+				}
+
+				// Project changed
+				if ($request->has('project_id') && $oldProjectId != $lead->project_id) {
+					LeadTimelineEvent::create([
+						'lead_id' => $lead->id,
+						'user_id' => $user->id,
+						'user_name' => $user->name,
+						'user_role' => $user->getRoleNames()->first(),
+						'event_type' => 'PROJECT',
+						'message' => "Project changed to " . ($lead->project?->name ?? 'N/A'),
+					]);
+				}
+
+				// Follow up
+				if ($request->filled('follow_up_date')) {
+					LeadTimelineEvent::create([
+						'lead_id' => $lead->id,
+						'user_id' => $user->id,
+						'user_name' => $user->name,
+						'user_role' => $user->getRoleNames()->first(),
+						'event_type' => 'FOLLOW_UP',
+						'follow_up_date' => $request->follow_up_date,
+						'message' => "Follow up scheduled",
+					]);
+				}
+
+				// Comment / note
+				if ($request->filled('note')) {
+
+					LeadResponse::create([
+						'lead_id' => $lead->id,
+						'user_id' => $user->id,
+						'note' => $request->note
 					]);
 
-					if ($validator->fails()) {
-						return response()->json([
-							'status' => false,
-							'message' => 'Validation error',
-							'errors' => $validator->errors()
-						], 422);
-					}
+					LeadTimelineEvent::create([
+						'lead_id' => $lead->id,
+						'user_id' => $user->id,
+						'user_name' => $user->name,
+						'user_role' => $user->getRoleNames()->first(),
+						'event_type' => 'COMMENT',
+						'message' => $request->note,
+					]);
+				}
 
-					if ($request->has('visitStatus')) {
-						$lead->visit_status = $request->visitStatus;
+				return response()->json([
+					'status' => true,
+					'message' => 'Lead updated successfully',
+					'data' => new LeadResource($lead)
+				], 200);
 
-						if ($request->visitStatus === 'not_scheduled') {
-							$lead->visit_date = null;
-						}
-					}
-
-					if ($request->has('visitDate')) {
-						$lead->visit_date = $request->visitDate;
-					}
-
-					if ($request->filled('follow_up_date')) {
-						$lead->follow_up_date = $request->follow_up_date;
-					}
-
-					if ($request->has('status')) {
-						$lead->status = $request->status;
-					}
-
-					if ($request->has('project_id')) {
-						$lead->project_id = $request->project_id;
-					}
-
-					if ($request->has('status') && $request->status === 'deactive') {
-						$lead->deactivate_reason = $request->deactivate_reason;
-					} else {
-						$lead->deactivate_reason = null;
-					}
-
-					if ($request->has('type')) {
-						$lead->type = $request->type;
-					}
-
-					if ($request->has('lead_source')) {
-						$lead->lead_source = $request->lead_source;
-					}
-
-					if ($request->has('budget')) {
-						$lead->budget_min = $request->input('budget.min');
-						$lead->budget_max = $request->input('budget.max');
-					}
-
-					if ($request->has('inventory')) {
-						$lead->inventory = $request->inventory;
-					}
-
-					if ($request->has('remarks')) {
-						$lead->remarks = $request->remarks;
-					}
-					if ($request->filled('sub_response_id')) {
-						$lead->sub_response_id = $request->sub_response_id;
-					}
-
-					$lead->updated_by = $user->id;
-					$lead->save();
-				
-
-					$changes = [];
-					// Status changed
-					if ($request->has('status') && $oldStatus != $lead->status) {
-						$changes['STATUS'] = "Status changed from {$oldStatus} to {$lead->status}";
-					}
-
-					// Visit changed
-					if (
-						$oldVisitStatus != $lead->visit_status ||
-						$oldVisitDate != $lead->visit_date
-					) {
-						$visitStatusLabel = $lead->visit_status === null
-							? ''
-							: LeadEnumOptions::label('visit_status', $lead->visit_status);
-						$changes['VISIT'] = "Visit status updated to {$visitStatusLabel}" .
-								($lead->visit_date ? " on {$lead->visit_date}" : '');
-					}
-
-					// Type changed
-					if ($request->has('type') && $oldType != $lead->type) {
-						$changes['TYPE'] = "Lead type updated to {$lead->type}";
-					}
-
-					// Project changed
-					if ($request->has('project_id') && $oldProjectId != $lead->project_id) {
-						$changes['PROJECT'] = "Project changed to " . ($lead->project?->name ?? 'N/A');
-					}
-
-					// Follow up
-					if ($request->filled('follow_up_date')) {
-						$changes['FOLLOW_UP'] = "Follow up scheduled";
-					}
-
-					// Comment / note
-					if ($request->filled('note')) {
-
-						LeadResponse::create([
-							'lead_id' => $lead->id,
-							'user_id' => $user->id,
-							'note' => $request->note
-						]);
-
-						$changes['COMMENT'] = $request->note;
-					}
-
-					if ($changes) {
-						$type = array_key_first($changes);
-						LeadTimelineEvent::create([
-							'lead_id' => $lead->id,
-							'user_id' => $user->id,
-							'user_name' => $user->name,
-							'user_role' => $user->getRoleNames()->first(),
-							'event_type' => $type,
-							'message' => $changes[$type],
-							'follow_up_date' => isset($changes['FOLLOW_UP']) ? $lead->follow_up_date : null,
-							'event_details' => count($changes) > 1 ? $changes : null,
-						]);
-					}
-
-					return response()->json([
-						'status' => true,
-						'message' => 'Lead updated successfully',
-						'data' => new LeadResource($lead)
-					], 200);
-
-				});
 			} catch (\Exception $e) {
 				return response()->json([
 					'status' => false,
