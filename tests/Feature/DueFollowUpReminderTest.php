@@ -112,7 +112,12 @@ class DueFollowUpReminderTest extends TestCase
         $otherNotification->save();
         $this->lead($user, 0);
         $inside = $this->lead($user, 0);
-        $inside->update(['follow_up_date' => now()->addMinutes(5)]);
+        $inside->update([
+            'follow_up_date' => now()->addMinutes(5),
+            'phone' => '9876543210',
+            'email' => 'lead@example.com',
+        ]);
+        $inside->leadResponses()->create(['user_id' => $user->id, 'note' => 'Call after lunch']);
         $end = $this->lead($user, 0);
         $end->update(['follow_up_date' => now()->addMinutes(30)]);
         $this->lead($user, 0)->update(['follow_up_date' => now()->addMinutes(31)]);
@@ -125,6 +130,10 @@ class DueFollowUpReminderTest extends TestCase
             ->assertOk()
             ->assertJsonCount(2, 'data.leads')
             ->assertJsonPath('data.leads.0.id', $inside->id)
+            ->assertJsonPath('data.leads.0.phone', '9876543210')
+            ->assertJsonPath('data.leads.0.email', 'lead@example.com')
+            ->assertJsonPath('data.leads.0.assigned_to.name', $user->name)
+            ->assertJsonPath('data.leads.0.notes.0.note', 'Call after lunch')
             ->assertJsonPath('data.leads.1.id', $end->id);
         $this->getJson($url.$otherNotification->id)->assertNotFound();
         $this->getJson($url.'invalid')->assertUnprocessable();

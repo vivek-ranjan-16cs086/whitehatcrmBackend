@@ -1465,6 +1465,10 @@ class LeadController extends BaseController
 		}
 
 		$leads = $query->where('assigned_to', $userId)
+			->with([
+				'assignedUser', 'project', 'createdBy', 'updatedBy', 'subResponse.response',
+				'leadResponses' => fn ($responses) => $responses->with('user')->latest()->take(2),
+			])
 			->orderBy('follow_up_date')
 			->orderBy('id')
 			->get();
@@ -1472,7 +1476,7 @@ class LeadController extends BaseController
 		return response()->json([
 			'status' => true,
 			'message' => 'Due follow-up leads',
-			'data' => ['leads' => $leads],
+			'data' => ['leads' => LeadResource::collection($leads)],
 		]);
 	}
 

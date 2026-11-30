@@ -32,4 +32,6 @@ Firebase UNREGISTERED responses remove only the matching unchanged token. Other 
 
 Run Laravel's scheduler every minute with `php artisan schedule:run`. The `crm:due-followup-reminder` command sends an enabled assignee one notification per lead and scheduled time during the 30 minutes before the follow-up. The same command moves overdue leads in `follow_up` status to `follow_up_expired` and records the original scheduled time in the timeline.
 
-Notifications keep the `DUE_FOLLOWUP_LEADS` type. The new payload includes `leadId` and `follow_up_date`. Notification history stores the lead under the one-item `data.leads` array, and Firebase sends `leads` as a JSON string for existing mobile clients. The existing `GET /api/v1/due_followup_leads` endpoint continues to list upcoming leads assigned to the signed-in user for the next 12 hours.
+Follow-up reminders use the `DUE_FOLLOWUP_LEADS` type. Firebase sends `notification_id`, `leadId`, `follow_up_date`, and a one-item `leads` summary as a JSON string. Notification history provides the notification ID as `id`.
+
+Call `GET /api/v1/due_followup_leads?notification_id=123` with the salesperson's Bearer token to fetch full lead records from `data.leads`. The endpoint uses the notification's creation time and the following 30 minutes. When the ID is omitted, it uses the next 30 minutes from the request time. Each record uses the same fields as the single-lead API.
