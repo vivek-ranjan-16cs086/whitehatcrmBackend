@@ -16,6 +16,7 @@ use Carbon\Carbon;
 use App\Services\LeadEnumOptions;
 use App\Services\LeadService;
 use App\Http\Resources\LeadResource;
+use App\Models\Notification;
 use App\Services\NotificationService; 
 use Illuminate\Support\Facades\Validator; 
 use Illuminate\Support\Facades\Artisan; 
@@ -1450,9 +1451,20 @@ class LeadController extends BaseController
 	
 	public function getDueFollowUpLeads(Request $request): JsonResponse
 	{
-		$from = now()->toImmutable();
-		$leads = Lead::dueForFollowUp($from, $from->addHours(12))
-			->where('assigned_to', $request->user()->id)
+		$input = $request->validate(['notification_id' => 'sometimes|required|integer|min:1']);
+		$userId = $request->user()->id;
+
+		if (isset($input['notification_id'])) {
+			$notification = Notification::where('user_id', $userId)
+				->where('type', Notification::DUE_FOLLOWUP_LEADS)
+				->findOrFail($input['notification_id']);
+			$query = Lead::dueForFollowUpReminder($notification->created_at);
+		} else {
+			$from = now()->toImmutable();
+			$query = Lead::dueForFollowUp($from, $from->addHours(12));
+		}
+
+		$leads = $query->where('assigned_to', $userId)
 			->orderBy('follow_up_date')
 			->orderBy('id')
 			->get();

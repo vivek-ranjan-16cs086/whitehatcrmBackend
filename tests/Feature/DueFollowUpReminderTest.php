@@ -31,6 +31,7 @@ class DueFollowUpReminderTest extends TestCase
             ->twice()
             ->withArgs(fn ($user, $title, $message, $data) => $user->is($salesperson)
                 && $data['type'] === Notification::DUE_FOLLOWUP_LEADS
+                && $data['notification_id'] === (string) Notification::latest('id')->value('id')
                 && $data['leadId'] === (string) $lead->id
                 && count(json_decode($data['leads'], true)) === 1);
 
@@ -92,6 +93,42 @@ class DueFollowUpReminderTest extends TestCase
             ->assertOk()
             ->assertJsonCount(6, 'data.leads')
             ->assertJsonPath('data.leads.0.id', $first->id);
+    }
+
+    public function test_api_uses_the_callers_notification_time_for_the_thirty_minute_window(): void
+    {
+        $this->travelTo(now()->setDate(2026, 11, 24)->setTime(13, 0));
+        $user = User::factory()->create();
+        $other = User::factory()->create();
+        $user->givePermissionTo(Permission::create(['name' => 'view.lead', 'guard_name' => 'web']));
+
+        $notification = Notification::create([
+            'user_id' => $user->id,
+            'title' => 'Upcoming Lead Follow-up',
+            'message' => 'Follow-up reminder',
+            'type' => Notification::DUE_FOLLOWUP_LEADS,
+        ]);
+        $otherNotification = $notification->replicate();
+        $otherNotification->user_id = $other->id;
+        $otherNotification->save();
+        $this->lead($user, 0);
+        $inside = $this->lead($user, 0);
+        $inside->update(['follow_up_date' => now()->addMinutes(5)]);
+        $end = $this->lead($user, 0);
+        $end->update(['follow_up_date' => now()->addMinutes(30)]);
+        $this->lead($user, 0)->update(['follow_up_date' => now()->addMinutes(31)]);
+        $this->lead($user, 0, 'follow_up_complete')->update(['follow_up_date' => now()->addMinutes(10)]);
+        $this->lead($other, 0)->update(['follow_up_date' => now()->addMinutes(10)]);
+
+        $this->travel(10)->minutes();
+        $url = '/api/v1/due_followup_leads?notification_id=';
+        $this->actingAs($user, 'api')->getJson($url.$notification->id)
+            ->assertOk()
+            ->assertJsonCount(2, 'data.leads')
+            ->assertJsonPath('data.leads.0.id', $inside->id)
+            ->assertJsonPath('data.leads.1.id', $end->id);
+        $this->getJson($url.$otherNotification->id)->assertNotFound();
+        $this->getJson($url.'invalid')->assertUnprocessable();
     }
 
     private function lead(User $user, int $hours, string $status = 'active'): Lead

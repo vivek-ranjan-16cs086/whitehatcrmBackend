@@ -132,6 +132,7 @@ class NotificationService
         if ($delivery) {
             [$recipient, $notification] = $delivery;
             $payload = $notification->data;
+            $payload['notification_id'] = (string) $notification->id;
             $payload['leads'] = json_encode($payload['leads'], JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE);
             $this->firebase->sendToUser($recipient, $notification->title, $notification->message, $payload);
         }
