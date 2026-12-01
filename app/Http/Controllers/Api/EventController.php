@@ -51,7 +51,8 @@ class EventController extends Controller
 		$user = auth()->user();
 		$this->ensureLeadAccessible($leadId, $user);
 		$events = LeadTimelineEvent::where('lead_id', $leadId)
-			->where('event_type', 'COMMENT')
+			->where(fn ($query) => $query->where('event_type', 'COMMENT')->orWhereNotNull('lead_response_id'))
+			->with('leadResponse')
 			->when(!$user->hasRole('super-admin', 'web'), function ($query) use ($user) {
 				$query->where('user_id', $user->id);
 			})
@@ -60,7 +61,15 @@ class EventController extends Controller
 
 		return response()->json([
 			'status' => true,
-			'data' => $events->map(fn($event) => $this->timelineTransform($event))
+			'data' => $events->map(function ($event) {
+				$comment = $this->timelineTransform($event);
+				if ($event->leadResponse) {
+					$comment['title'] = $event->leadResponse->note;
+					$comment['type'] = 'Remark';
+				}
+
+				return $comment;
+			})
 		]);
 	} 
 	 
@@ -181,8 +190,14 @@ class EventController extends Controller
 	{
 		$this->ensureLeadAccessible($leadId, auth()->user());
 		$event = LeadTimelineEvent::where('lead_id', $leadId)
-			->where('event_type', 'FOLLOW_UP')
+			->where(function ($query) {
+				$query->where('event_type', 'FOLLOW_UP')
+					->orWhere(function ($statusUpdate) {
+						$statusUpdate->where('event_type', 'STATUS')->whereNotNull('follow_up_date');
+					});
+			})
 			->latest()
+			->orderByDesc('id')
 			->first();
 
 		if (!$event) {
@@ -195,7 +210,7 @@ class EventController extends Controller
 				'user_id' => $event->user_id,
 				'user_name' => $event->user_name,
 				'user_role' => $event->user_role,
-				'event_type' => $event->event_type,
+				'event_type' => 'FOLLOW_UP',
 				'follow_up_date' => $event->follow_up_date?->format('d M Y, h:i A'),
 			]
 		]);
@@ -205,8 +220,14 @@ class EventController extends Controller
 	{
 		$this->ensureLeadAccessible($leadId, auth()->user());
 		$event = LeadTimelineEvent::where('lead_id', $leadId)
-			->where('event_type', 'FOLLOW_UP')
+			->where(function ($query) {
+				$query->where('event_type', 'FOLLOW_UP')
+					->orWhere(function ($statusUpdate) {
+						$statusUpdate->where('event_type', 'STATUS')->whereNotNull('follow_up_date');
+					});
+			})
 			->latest()
+			->orderByDesc('id')
 			->first();
 
 		if (!$event) {
@@ -230,7 +251,7 @@ class EventController extends Controller
 				'user_id' => $event->user_id,
 				'user_name' => $event->user_name,
 				'user_role' => $event->user_role,
-				'event_type' => $event->event_type,
+				'event_type' => 'FOLLOW_UP',
 				'follow_up_date' => $followUpDate,
 			]
 		]);

@@ -27,9 +27,6 @@
                             >
                                 <i class="bi bi-check2-all me-1"></i> Mark all as read
                             </button>
-                            <button type="button" onclick="clearAllNotifications()" class="btn btn-outline-danger btn-sm">
-                                <i class="bi bi-trash me-1"></i> Clear All
-                            </button>
                         @endif
                     </div>
                 </div>
@@ -226,18 +223,6 @@
             openFromNotification(this);
         }
     });
-
-    function clearAllNotifications() {
-        confirmAdminAction({
-            url: `{{ route('admin.notifications.clearAll') }}`,
-            method: 'DELETE',
-            title: 'Clear all notifications?',
-            text: 'This will permanently remove all notifications.',
-            confirmButtonText: 'Yes, clear all',
-            successTitle: 'Notifications cleared',
-            destructive: true
-        });
-    }
 </script>
 @endpush
 @endsection

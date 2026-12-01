@@ -64,21 +64,54 @@ class LeadMutationAuthorizationTest extends TestCase
 
     public function test_editor_can_mark_an_assigned_lead_as_not_connected_with_a_note(): void
     {
-        $user = $this->userWithPermissions('lead-editor', ['edit.lead']);
-        $lead = Lead::create(['name' => 'Buyer', 'status' => 'active', 'assigned_to' => $user->id]);
-        $payload = ['status' => 'not_connected'];
+        $user = $this->userWithPermissions('lead-editor', ['view.lead', 'edit.lead']);
+        $lead = Lead::create(['name' => 'Buyer', 'status' => 'active', 'type' => 'warm', 'assigned_to' => $user->id]);
+        $payload = [
+            'status' => 'not_connected',
+            'follow_up_date' => '2026-12-05 11:00:00',
+            'type' => 'hot',
+            'remarks' => 'Try again in the morning',
+        ];
 
         $this->actingAs($user, 'api')
             ->postJson('/api/v1/leads/update-lead-status/'.$lead->id, $payload)
             ->assertUnprocessable()
             ->assertJsonValidationErrors('note');
 
-        $this->postJson('/api/v1/leads/update-lead-status/'.$lead->id, $payload + ['note' => 'Call went unanswered'])
-            ->assertOk()
-            ->assertJsonPath('data.status', 'not_connected');
+        $response = $this->postJson('/api/v1/leads/update-lead-status/'.$lead->id, $payload + ['note' => 'Call went unanswered']);
+        $this->assertSame(200, $response->status(), $response->getContent());
+        $response->assertJsonPath('data.status', 'not_connected');
 
         $this->assertDatabaseHas('leads', ['id' => $lead->id, 'status' => 'not_connected']);
-        $this->assertDatabaseHas('lead_timeline_events', ['lead_id' => $lead->id, 'event_type' => 'STATUS']);
+        $this->assertDatabaseCount('lead_timeline_events', 1);
+        $this->assertDatabaseHas('lead_timeline_events', [
+            'lead_id' => $lead->id,
+            'event_type' => 'STATUS',
+            'message' => implode("\n", [
+                'Status changed from active to not_connected',
+                'Lead type changed from warm to hot',
+                'Follow-up scheduled for 2026-12-05 11:00:00',
+                'Remarks: N/A to Try again in the morning',
+                'Note: Call went unanswered',
+            ]),
+        ]);
+        $this->assertDatabaseHas('lead_responses', ['lead_id' => $lead->id, 'note' => 'Call went unanswered']);
+
+        $this->getJson('/api/v1/leads/'.$lead->id.'/comments')->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.title', 'Call went unanswered');
+        $this->getJson('/api/v1/leads/'.$lead->id.'/follow-ups')->assertOk()
+            ->assertJsonPath('data.event_type', 'FOLLOW_UP')
+            ->assertJsonPath('data.follow_up_date', '05 Dec 2026, 11:00 AM');
+
+        $this->postJson('/api/v1/leads/update-lead-status/'.$lead->id, $payload + ['note' => 'Called again'])
+            ->assertOk();
+        $this->assertDatabaseCount('lead_timeline_events', 2);
+        $this->assertDatabaseHas('lead_timeline_events', [
+            'lead_id' => $lead->id,
+            'message' => 'Note: Called again',
+            'follow_up_date' => null,
+        ]);
     }
 
     public function test_user_without_edit_permission_cannot_update_lead_status(): void

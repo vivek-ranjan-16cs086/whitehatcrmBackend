@@ -9,6 +9,7 @@ class LeadTimelineEvent extends Model
 {
     protected $fillable = [
         'lead_id',
+        'lead_response_id',
         'user_id',
         'user_name',
         'user_role',
@@ -24,4 +25,9 @@ class LeadTimelineEvent extends Model
 	protected $casts = [
 		'follow_up_date' => 'datetime',
 	];
+
+    public function leadResponse()
+    {
+        return $this->belongsTo(LeadResponse::class);
+    }
 }
