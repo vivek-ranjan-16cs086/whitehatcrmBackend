@@ -71,6 +71,29 @@ class LeadDetailsTest extends TestCase
         $this->getJson(route('lead-management.details', $lead))->assertNotFound();
     }
 
+    public function test_timeline_displays_enum_labels_in_existing_and_combined_entries(): void
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole(Role::create(['name' => 'super-admin', 'guard_name' => 'web']));
+        $lead = Lead::create(['name' => 'Buyer']);
+        $legacy = 'Status changed from active to follow_up';
+        $combined = "Status changed from follow_up_expired to follow_up\nVisit status updated to Visit Done\nLead type changed from warm to ready-to-buy\nNote: follow_up";
+
+        foreach ([$legacy, $combined] as $message) {
+            LeadTimelineEvent::create(['lead_id' => $lead->id, 'event_type' => 'STATUS', 'message' => $message]);
+        }
+
+        $expected = "Status changed from Follow Up Expired to Follow Up\nVisit status updated to Visit Done\nLead type changed from Warm to Ready To Buy\nNote: follow_up";
+        $this->actingAs($admin)->getJson(route('lead-management.details', [$lead, 'section' => 'timeline']))
+            ->assertOk()
+            ->assertJsonPath('items.0.message', $expected)
+            ->assertJsonPath('items.1.message', 'Status changed from Active to Follow Up');
+        $this->actingAs($admin, 'api')->getJson('/api/v1/timeline/'.$lead->id)
+            ->assertOk()
+            ->assertJsonFragment(['title' => $expected]);
+        $this->assertDatabaseHas('lead_timeline_events', ['message' => $combined]);
+    }
+
     public function test_recording_cannot_be_requested_from_a_different_lead(): void
     {
         $admin = User::factory()->create();

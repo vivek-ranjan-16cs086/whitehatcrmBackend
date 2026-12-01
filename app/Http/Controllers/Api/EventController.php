@@ -152,17 +152,17 @@ class EventController extends Controller
 				
 			case 'STATUS':
 				$type = 'Status';
-				$title = $event->message;
+				$title = $event->displayMessage();
 				break;
 
 			case 'VISIT':
 				$type = 'Visit';
-				$title = $event->message;
+				$title = $event->displayMessage();
 				break;
 
 			case 'TYPE':
 				$type = 'Type';
-				$title = $event->message;
+				$title = $event->displayMessage();
 				break;
 
 			case 'PROJECT':

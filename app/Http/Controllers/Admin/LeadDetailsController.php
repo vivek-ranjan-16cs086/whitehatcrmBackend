@@ -94,7 +94,7 @@ class LeadDetailsController extends Controller
                     'recording_url' => $row->call_recording ? route('lead-management.recording', [$lead, $row]) : null];
             }
 
-            return ['id' => $row->id, 'type' => $row->event_type, 'message' => $row->message,
+            return ['id' => $row->id, 'type' => $row->event_type, 'message' => $row->displayMessage(),
                 'user_name' => $row->user_name ?: ($names[$row->user_id] ?? 'System / former user'), 'user_role' => $row->user_role,
                 'created_at' => $this->time($row->created_at), 'follow_up_date' => $this->time($row->follow_up_date),
                 'call_outcome' => $row->call_outcome, 'phone' => $row->phone,

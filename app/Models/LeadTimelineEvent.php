@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\LeadEnumOptions;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -29,5 +30,35 @@ class LeadTimelineEvent extends Model
     public function leadResponse()
     {
         return $this->belongsTo(LeadResponse::class);
+    }
+
+    public function displayMessage(): ?string
+    {
+        if ($this->message === null || ! in_array($this->event_type, ['STATUS', 'TYPE', 'VISIT'], true)) {
+            return $this->message;
+        }
+
+        $patterns = [
+            '/^Status changed from ([\w-]+) to ([\w-]+)$/' => 'status',
+            '/^Visit status updated to ([\w-]+(?: [\w-]+)*?)(?= on |$)/' => 'visit_status',
+            '/^Lead type (?:changed from ([\w-]+) to|updated to) ([\w-]+)$/' => 'type',
+        ];
+
+        $lines = explode("\n", $this->message);
+        $lineIndex = 0;
+        foreach ($patterns as $pattern => $field) {
+            if (! isset($lines[$lineIndex]) || ! preg_match($pattern, $lines[$lineIndex], $matches, PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL)) {
+                continue;
+            }
+
+            foreach (array_reverse(array_slice($matches, 1)) as [$value, $offset]) {
+                if ($value !== null) {
+                    $lines[$lineIndex] = substr_replace($lines[$lineIndex], LeadEnumOptions::label($field, $value), $offset, strlen($value));
+                }
+            }
+            $lineIndex++;
+        }
+
+        return implode("\n", $lines);
     }
 }
