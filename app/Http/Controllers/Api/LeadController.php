@@ -381,7 +381,7 @@ class LeadController extends BaseController
 						'budget.max' => 'sometimes|nullable|numeric|gte:budget.min',
 
 						'inventory' => ['sometimes', 'nullable', 'string', app(LeadEnumOptions::class)->rule('inventory')],
-						'follow_up_date' => 'sometimes|date',
+						'follow_up_date' => 'sometimes|nullable|date',
 						'remarks' => 'nullable|string|required_if:status,follow_up_complete',
 						'sub_response_id' => 'nullable|exists:sub_responses,id',
 					
@@ -407,12 +407,12 @@ class LeadController extends BaseController
 						$lead->visit_date = $request->visitDate;
 					}
 
-					if ($request->filled('follow_up_date')) {
-						$lead->follow_up_date = $request->follow_up_date;
-					}
-
 					if ($request->has('status')) {
 						$lead->status = $request->status;
+					}
+
+					if ($request->has('follow_up_date') || $lead->isDirty('status')) {
+						$lead->follow_up_date = $request->input('follow_up_date');
 					}
 
 					if ($request->has('project_id')) {
@@ -473,7 +473,9 @@ class LeadController extends BaseController
 
 					$followUpChanged = $lead->isDirty('follow_up_date');
 					if ($followUpChanged) {
-						$changes[] = "Follow-up scheduled for {$lead->follow_up_date}";
+						$changes[] = $lead->follow_up_date
+							? "Follow-up scheduled for {$lead->follow_up_date}"
+							: 'Follow-up cleared';
 					}
 
 					if ($lead->isDirty(['budget_min', 'budget_max'])) {

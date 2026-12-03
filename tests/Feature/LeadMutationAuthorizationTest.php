@@ -130,6 +130,17 @@ class LeadMutationAuthorizationTest extends TestCase
         $this->artisan('crm:due-followup-reminder')->assertSuccessful();
         $this->assertDatabaseCount('notifications', 1);
         $this->assertSame('not_connected', $lead->fresh()->status);
+
+        $this->postJson('/api/v1/leads/update-lead-status/'.$lead->id, [
+            'status' => 'active',
+            'note' => 'Reached the buyer',
+        ])->assertOk()->assertJsonPath('data.follow_up_date', null);
+
+        $this->assertDatabaseHas('leads', [
+            'id' => $lead->id,
+            'status' => 'active',
+            'follow_up_date' => null,
+        ]);
     }
 
     public function test_user_without_edit_permission_cannot_update_lead_status(): void
