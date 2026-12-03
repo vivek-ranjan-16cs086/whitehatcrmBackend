@@ -31,7 +31,9 @@ class HomeController extends BaseController
             'status' => $status,
             'count' => (int) $assignedStatusCounts->get($status, 0),
         ], Lead::FOLLOW_UP_STATUSES);
-        $total = (int) $leadCounts->sum('total');
+        $total = (int) ($team ? $leadCounts : $leadCounts->filter(
+            fn (Lead $count) => $count->status !== null && $count->status !== 'deactive',
+        ))->sum('total');
         $assigned = (int) $leadCounts->sum('assigned');
         $booked = (int) $statusCounts->get('booked', 0);
         $assignedBooked = (int) ($leadCounts->firstWhere('status', 'booked')?->assigned ?? 0);

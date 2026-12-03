@@ -30,6 +30,8 @@ class ApiHomeTest extends TestCase
         $other = User::factory()->create();
         Lead::create(['name' => 'My follow-up', 'status' => 'follow_up', 'assigned_to' => $sales->id, 'follow_up_date' => now()->addHour()]);
         Lead::create(['name' => 'My completed follow-up', 'status' => 'follow_up_complete', 'assigned_to' => $sales->id]);
+        Lead::create(['name' => 'My deactivated lead', 'status' => 'deactive', 'assigned_to' => $sales->id]);
+        Lead::create(['name' => 'My lead without a status', 'status' => null, 'assigned_to' => $sales->id]);
         Lead::create(['name' => 'Unassigned']);
         Lead::create(['name' => 'Other follow-up', 'status' => 'follow_up', 'assigned_to' => $other->id, 'follow_up_date' => now()->addHour()]);
         Notification::create(['user_id' => $sales->id, 'title' => 'Mine', 'message' => 'Test', 'type' => 'TEST', 'is_read' => false]);
@@ -51,6 +53,9 @@ class ApiHomeTest extends TestCase
 
         $cards = array_column($response->json('data.cards'), 'value', 'key');
         $this->assertSame(2, $cards['total_leads']);
+        $this->getJson('/api/v1/leads', ['Authorization' => 'Bearer '.JWTAuth::fromUser($sales)])
+            ->assertOk()
+            ->assertJsonPath('data.total_leads', $cards['total_leads']);
         $this->assertSame(2, $cards['followups']);
         $this->assertArrayNotHasKey('unassigned_leads', $cards);
         $this->assertArrayNotHasKey('expired_leads', $cards);
