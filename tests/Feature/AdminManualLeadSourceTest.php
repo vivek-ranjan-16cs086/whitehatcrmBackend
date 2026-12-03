@@ -363,7 +363,7 @@ class AdminManualLeadSourceTest extends TestCase
         $this->assertSame('date', $leads->getDataValidation('G2')->getType());
         $leads->fromArray(['Workbook lead', '0987654321', null, null, 'Follow Up', 'Cold'], null, 'A2');
         $leads->setCellValue('G2', Date::PHPToExcel(new \DateTimeImmutable('2026-11-26 16:45:00')));
-        $leads->setCellValue('J2', 'Calling');
+        $leads->setCellValue('J2', 'Out Door Media');
         $leads->setCellValue('K2', 'Visit Done');
         $leads->setCellValue('N2', $selection);
         $upload = UploadedFile::fake()->create('leads.xlsx');
@@ -373,10 +373,14 @@ class AdminManualLeadSourceTest extends TestCase
         $this->assertDatabaseCount('leads', 1);
         $this->assertDatabaseHas('leads', [
             'name' => 'Workbook lead', 'phone' => '0987654321', 'status' => 'follow_up',
-            'type' => 'cold', 'lead_source' => 'Calling', 'visit_status' => 'visited',
+            'type' => 'cold', 'lead_source' => 'Out Door Media', 'visit_status' => 'visited',
             'follow_up_date' => '2026-11-26 16:45:00',
             'assigned_to' => $salesperson->id,
         ]);
+        $this->getJson(route('lead-management.ajax-list'))
+            ->assertOk()
+            ->assertJsonPath('data.0.source_website', 'Manual')
+            ->assertJsonPath('data.0.source_display', 'Out Door Media');
     }
 
     private function userWithCreateLeadPermission(): User

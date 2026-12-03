@@ -325,6 +325,7 @@ public function index(Request $request, LeadEnumOptions $enums)
 			'email' => 'email',
 			'message' => 'message',
 			'source_website' => 'source_website',
+			'source_display' => 'lead_source',
 			'source_page_name' => 'source_page_name',
 			'meta_app_name' => 'meta_app_name',
 			'status' => 'status',
@@ -507,6 +508,8 @@ public function index(Request $request, LeadEnumOptions $enums)
 
 			} elseif ($columnName === 'project') {
                 $query->orderBy(Project::select('name')->whereColumn('projects.id', 'leads.project_id')->limit(1), $columnSortOrder);
+            } elseif ($columnName === 'source_display') {
+                $query->orderByRaw("COALESCE(NULLIF(leads.lead_source, ''), leads.source_website) ".$columnSortOrder);
             } else {
 
 				$query->orderBy(
@@ -586,6 +589,7 @@ public function index(Request $request, LeadEnumOptions $enums)
 				'email' => e($row->email),
 				'message' => e(\Str::limit($row->message, 50)),
 				'source_website' => e($row->source_website ?? '-'),
+				'source_display' => e($row->lead_source ?: ($row->source_website ?? '-')),
 				'source_page_name' => $row->pageName,
 				'meta_app_name' => e($row->meta_app_name ?? '-'),
                 'project' => e($row->project?->name ?? '-'),

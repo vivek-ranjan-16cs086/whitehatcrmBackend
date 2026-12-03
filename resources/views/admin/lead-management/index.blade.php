@@ -618,7 +618,7 @@ d.open_lead_id = pendingLeadId;
 				{ data: 'phone' },
 
 				{ data: 'message', className: 'lead-message-cell' },
-				{ data: 'source_website' },
+				{ data: 'source_display' },
 
 				{
 					data: 'source_page_name',

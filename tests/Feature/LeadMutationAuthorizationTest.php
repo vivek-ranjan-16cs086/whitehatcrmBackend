@@ -3,7 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\Lead;
+use App\Models\Notification;
 use App\Models\User;
+use App\Services\FirebaseNotificationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -64,6 +66,7 @@ class LeadMutationAuthorizationTest extends TestCase
 
     public function test_editor_can_mark_an_assigned_lead_as_not_connected_with_a_note(): void
     {
+        $this->travelTo(now()->setDate(2026, 12, 5)->setTime(10, 29));
         $user = $this->userWithPermissions('lead-editor', ['view.lead', 'edit.lead']);
         $lead = Lead::create(['name' => 'Buyer', 'status' => 'active', 'type' => 'warm', 'assigned_to' => $user->id]);
         $payload = [
@@ -112,6 +115,21 @@ class LeadMutationAuthorizationTest extends TestCase
             'message' => 'Note: Called again',
             'follow_up_date' => null,
         ]);
+
+        $this->mock(FirebaseNotificationService::class)
+            ->shouldReceive('sendToUser')
+            ->once()
+            ->withArgs(fn ($recipient, $title, $message, $data) => $recipient->is($user)
+                && $data['type'] === Notification::DUE_FOLLOWUP_LEADS
+                && $data['leadId'] === (string) $lead->id);
+
+        $this->artisan('crm:due-followup-reminder')->assertSuccessful();
+        $this->assertDatabaseCount('notifications', 0);
+        $this->travel(1)->minute();
+        $this->artisan('crm:due-followup-reminder')->assertSuccessful();
+        $this->artisan('crm:due-followup-reminder')->assertSuccessful();
+        $this->assertDatabaseCount('notifications', 1);
+        $this->assertSame('not_connected', $lead->fresh()->status);
     }
 
     public function test_user_without_edit_permission_cannot_update_lead_status(): void
