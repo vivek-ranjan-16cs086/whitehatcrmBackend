@@ -210,6 +210,8 @@
 										<dt><code>{{ $field }}</code></dt>
 										<dd>{{ implode(', ', array_column($choices, 'value')) }}</dd>
 									@endforeach
+									<dt><code>assigned_to</code></dt>
+									<dd>Use the assignee’s user ID, or leave blank to import an unassigned lead.</dd>
 								</dl>
 							</details>
 						</form>

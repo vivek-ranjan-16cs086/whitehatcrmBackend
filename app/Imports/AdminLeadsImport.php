@@ -34,6 +34,7 @@ class AdminLeadsImport extends DefaultValueBinder implements SkipsEmptyRows, ToC
         'visit_status',
         'inventory',
         'deactivate_reason',
+        'assigned_to',
     ];
 
     public function __construct(
@@ -41,6 +42,7 @@ class AdminLeadsImport extends DefaultValueBinder implements SkipsEmptyRows, ToC
         private readonly string $sourceWebsite,
         private readonly ?string $leadSource,
         private readonly bool $excelDates = false,
+        private readonly array $assignees = [],
     ) {}
 
     public function sheets(): array
@@ -66,6 +68,7 @@ class AdminLeadsImport extends DefaultValueBinder implements SkipsEmptyRows, ToC
             $enumValues[$field] = array_combine($values, $values) + array_column($options, 'value', 'label');
         }
         $enumRules['deactivate_reason'][] = 'required_if:status,deactive';
+        $assigneeIds = array_flip($this->assignees);
 
         foreach ($rows as $index => $row) {
             $data = $row->toArray();
@@ -89,6 +92,9 @@ class AdminLeadsImport extends DefaultValueBinder implements SkipsEmptyRows, ToC
                 $data['follow_up_date'] = Date::excelToDateTimeObject((float) $followUpDate)->format('Y-m-d H:i:s');
             }
 
+            $assignee = trim((string) ($data['assigned_to'] ?? ''));
+            $data['assigned_to'] = $assignee === '' ? null : ($assigneeIds[$assignee] ?? $assignee);
+
             $validator = Validator::make($data, [
                 'name' => 'required|string|max:255',
                 'phone' => 'nullable|string|max:20',
@@ -98,6 +104,7 @@ class AdminLeadsImport extends DefaultValueBinder implements SkipsEmptyRows, ToC
                 'follow_up_date' => 'nullable|date',
                 'notes' => 'nullable|string',
                 'source_page_name' => 'nullable|string|max:255',
+                'assigned_to' => ['nullable', 'integer', Rule::in(array_keys($this->assignees))],
             ]);
 
             if ($validator->fails()) {

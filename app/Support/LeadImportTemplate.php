@@ -7,6 +7,7 @@ use App\Services\LeadEnumOptions;
 use Illuminate\Support\Str;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Cell\DataValidation;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\NamedRange;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
@@ -14,7 +15,7 @@ use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
 class LeadImportTemplate
 {
-    public function workbook(LeadEnumOptions $enums): Spreadsheet
+    public function workbook(LeadEnumOptions $enums, array $assignees = []): Spreadsheet
     {
         $workbook = new Spreadsheet();
         $leads = $workbook->getActiveSheet()->setTitle('Leads');
@@ -41,13 +42,22 @@ class LeadImportTemplate
         $choices->setSheetState(Worksheet::SHEETSTATE_HIDDEN);
 
         foreach (AdminLeadsImport::HEADINGS as $index => $field) {
-            if (! isset(config('lead-enums')[$field])) {
+            if ($field === 'assigned_to') {
+                $values = array_values($assignees);
+            } elseif (isset(config('lead-enums')[$field])) {
+                $values = array_column($enums->options($field), 'label');
+            } else {
+                continue;
+            }
+
+            if ($values === []) {
                 continue;
             }
 
             $column = Coordinate::stringFromColumnIndex($index + 1);
-            $values = array_column($enums->options($field), 'label');
-            $choices->fromArray(array_chunk($values, 1), null, $column.'1');
+            foreach ($values as $row => $value) {
+                $choices->setCellValueExplicit($column.($row + 1), $value, DataType::TYPE_STRING);
+            }
             $rangeName = 'lead_import_'.$field;
             $workbook->addNamedRange(new NamedRange(
                 $rangeName, $choices, '$'.$column.'$1:$'.$column.'$'.count($values),

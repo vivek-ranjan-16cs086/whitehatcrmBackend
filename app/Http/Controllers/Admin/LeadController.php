@@ -11,6 +11,7 @@ use App\Models\Lead;
 use App\Models\User;
 use App\Models\Project;
 use App\Models\SubResponse;
+use Illuminate\Database\Eloquent\Builder;
 use App\Imports\AdminLeadsImport;
 use Illuminate\Validation\ValidationException; 
 use App\Services\NotificationService;   
@@ -79,10 +80,7 @@ class LeadController extends Controller
 
     public function assignees(Request $request)
     {
-        $query = User::query()->with('roles')->orderBy('name')->orderBy('id');
-		if (!$request->user()->hasRole('super-admin', 'web')) {
-			$query->whereKey($request->user()->id);
-		}
+        $query = $this->assignableUsers($request->user())->with('roles');
         if ($request->filled('q')) {
             $query->where('name', 'like', '%' . $request->string('q') . '%');
         }
@@ -91,6 +89,24 @@ class LeadController extends Controller
             'results' => $users->map(fn ($user) => ['id' => $user->id, 'text' => $user->name.($user->roles->isNotEmpty() ? ' - '.$user->roles->pluck('name')->join(', ') : '')]),
             'pagination' => ['more' => $users->hasMorePages()],
         ]);
+    }
+
+    private function assignableUsers(User $user): Builder
+    {
+        $query = User::query()->orderBy('name')->orderBy('id');
+
+        if (! $user->hasRole('super-admin', 'web')) {
+            $query->whereKey($user->id);
+        }
+
+        return $query;
+    }
+
+    private function importAssignees(User $user): array
+    {
+        return $this->assignableUsers($user)->get(['id', 'name'])->mapWithKeys(
+            fn (User $assignee) => [$assignee->id => "{$assignee->name} (#{$assignee->id})"],
+        )->all();
     }
 
 	protected $leadService;
@@ -1047,6 +1063,7 @@ $lead->type = !empty($validated['type']) ? $validated['type'] : 'cold';
                         $validated['source_website'] ?? 'Manual',
                         $validated['lead_source'] ?? null,
                         strtolower($file->getClientOriginalExtension()) === 'xlsx',
+                        $this->importAssignees($request->user()),
                     ),
                     $file
 				);
@@ -1078,8 +1095,9 @@ $lead->type = !empty($validated['type']) ? $validated['type'] : 'cold';
 	public function downloadImportTemplate(Request $request, LeadImportTemplate $template, LeadEnumOptions $enums)
 	{
         if ($request->query('format') === 'xlsx') {
-            return response()->streamDownload(function () use ($template, $enums): void {
-                $workbook = $template->workbook($enums);
+            $assignees = $this->importAssignees($request->user());
+            return response()->streamDownload(function () use ($template, $enums, $assignees): void {
+                $workbook = $template->workbook($enums, $assignees);
                 (new Xlsx($workbook))->save('php://output');
             }, 'lead-import-template.xlsx', [
                 'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',

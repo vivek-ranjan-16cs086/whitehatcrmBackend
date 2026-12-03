@@ -317,7 +317,13 @@ class AdminManualLeadSourceTest extends TestCase
 
     public function test_excel_template_offers_api_choices_and_can_be_imported(): void
     {
-        $this->actingAs($this->userWithCreateLeadPermission());
+        $admin = $this->userWithCreateLeadPermission();
+        $role = Role::findOrCreate('super-admin', 'web');
+        $role->givePermissionTo($admin->getAllPermissions());
+        $admin->syncRoles($role);
+        $salesperson = User::factory()->create(['name' => 'Alex Sales']);
+        $otherSalesperson = User::factory()->create(['name' => 'Alex Sales']);
+        $this->actingAs($admin);
         $response = $this->get(route('lead-managment.import-template', ['format' => 'xlsx']))
             ->assertOk()
             ->assertDownload('lead-import-template.xlsx');
@@ -342,12 +348,24 @@ class AdminManualLeadSourceTest extends TestCase
             );
         }
 
+        $this->assertSame('Assigned To', $leads->getCell('N1')->getValue());
+        $assignmentValidation = $leads->getDataValidation('N2');
+        $this->assertSame('list', $assignmentValidation->getType());
+        $this->assertTrue($assignmentValidation->getShowDropDown());
+        $assignmentRange = $workbook->getNamedRange($assignmentValidation->getFormula1());
+        [, $assignmentAddress] = explode('!', $assignmentRange->getRange(), 2);
+        $assignees = array_column($assignmentRange->getWorksheet()->rangeToArray(str_replace('$', '', $assignmentAddress)), 0);
+        $selection = "Alex Sales (#{$salesperson->id})";
+        $this->assertContains($selection, $assignees);
+        $this->assertContains("Alex Sales (#{$otherSalesperson->id})", $assignees);
+
         $this->assertSame('yyyy-mm-dd hh:mm', $leads->getStyle('G2')->getNumberFormat()->getFormatCode());
         $this->assertSame('date', $leads->getDataValidation('G2')->getType());
         $leads->fromArray(['Workbook lead', '0987654321', null, null, 'Follow Up', 'Cold'], null, 'A2');
         $leads->setCellValue('G2', Date::PHPToExcel(new \DateTimeImmutable('2026-11-26 16:45:00')));
         $leads->setCellValue('J2', 'Calling');
         $leads->setCellValue('K2', 'Visit Done');
+        $leads->setCellValue('N2', $selection);
         $upload = UploadedFile::fake()->create('leads.xlsx');
         (new Xlsx($workbook))->save($upload->getRealPath());
 
@@ -357,6 +375,7 @@ class AdminManualLeadSourceTest extends TestCase
             'name' => 'Workbook lead', 'phone' => '0987654321', 'status' => 'follow_up',
             'type' => 'cold', 'lead_source' => 'Calling', 'visit_status' => 'visited',
             'follow_up_date' => '2026-11-26 16:45:00',
+            'assigned_to' => $salesperson->id,
         ]);
     }
 
