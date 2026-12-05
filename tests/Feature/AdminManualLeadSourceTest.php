@@ -293,15 +293,21 @@ class AdminManualLeadSourceTest extends TestCase
         ]);
     }
 
-    public function test_import_rejects_values_outside_the_api_enums(): void
+    public function test_import_reports_row_errors_and_continues_importing_valid_rows(): void
     {
         $user = $this->userWithCreateLeadPermission();
         $csv = UploadedFile::fake()->createWithContent('leads.csv',
-            "name,inventory\nValid lead,Plots\nInvalid lead,Penthouse\n"
+            "name,inventory\nValid lead,Plots\n\nInvalid lead,Penthouse\nAnother valid lead,Villa\n"
         );
         $this->actingAs($user)->postJson(route('lead-managment.import'), ['file' => $csv])
-            ->assertUnprocessable()->assertJsonPath('status', false);
-        $this->assertDatabaseMissing('leads', ['name' => 'Valid lead']);
+            ->assertOk()
+            ->assertJsonPath('status', true)
+            ->assertJsonPath('added', 2)
+            ->assertJsonPath('error_count', 1)
+            ->assertJsonPath('errors.0.row', 4);
+        $this->assertDatabaseHas('leads', ['name' => 'Valid lead']);
+        $this->assertDatabaseHas('leads', ['name' => 'Another valid lead']);
+        $this->assertDatabaseMissing('leads', ['name' => 'Invalid lead']);
     }
 
     public function test_import_skips_and_notifies_super_admins_about_each_duplicate(): void
@@ -316,7 +322,7 @@ class AdminManualLeadSourceTest extends TestCase
             );
         }
         $user = $this->userWithCreateLeadPermission();
-        \App\Models\Lead::create([
+        $existingLead = \App\Models\Lead::create([
             'name' => 'Existing lead',
             'phone' => '1234567890',
         ]);
@@ -333,8 +339,12 @@ class AdminManualLeadSourceTest extends TestCase
             ])
             ->assertOk()
             ->assertJsonPath('status', true)
+            ->assertJsonPath('added', 2)
             ->assertJsonPath('skipped_duplicates', 2)
-            ->assertJsonPath('message', 'Skipped 2 duplicate leads.');
+            ->assertJsonPath('error_count', 0)
+            ->assertJsonPath('warnings.0.row', 3)
+            ->assertJsonPath('warnings.0.lead_url', route('lead-management.index', ['open_lead' => $existingLead->id]))
+            ->assertJsonPath('warnings.1.row', 4);
 
         $this->assertDatabaseCount('leads', 3);
         $this->assertDatabaseHas('leads', ['name' => 'Existing lead', 'phone' => '1234567890']);

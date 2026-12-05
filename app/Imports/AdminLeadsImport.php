@@ -7,8 +7,6 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Validator;
 use App\Services\LeadEnumOptions;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
-use Maatwebsite\Excel\Concerns\SkipsEmptyRows;
 use Maatwebsite\Excel\Concerns\ToCollection;
 use Maatwebsite\Excel\Concerns\WithCustomValueBinder;
 use Maatwebsite\Excel\Concerns\WithHeadingRow;
@@ -18,10 +16,15 @@ use PhpOffice\PhpSpreadsheet\Cell\Cell;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Shared\Date;
 
-class AdminLeadsImport extends DefaultValueBinder implements SkipsEmptyRows, ToCollection, WithCustomValueBinder, WithHeadingRow, WithMultipleSheets
+class AdminLeadsImport extends DefaultValueBinder implements ToCollection, WithCustomValueBinder, WithHeadingRow, WithMultipleSheets
 {
-    /** @var list<Lead> */
+    public int $addedCount = 0;
+
+    /** @var array<int, Lead> */
     public array $duplicateLeads = [];
+
+    /** @var array<int, list<string>> */
+    public array $rowErrors = [];
 
     public const HEADINGS = [
         'name',
@@ -88,7 +91,7 @@ class AdminLeadsImport extends DefaultValueBinder implements SkipsEmptyRows, ToC
             if ($phone !== '') {
                 $duplicate = Lead::where('phone', $phone)->first();
                 if ($duplicate) {
-                    $this->duplicateLeads[] = $duplicate;
+                    $this->duplicateLeads[$rowNumber] = $duplicate;
 
                     continue;
                 }
@@ -126,9 +129,9 @@ class AdminLeadsImport extends DefaultValueBinder implements SkipsEmptyRows, ToC
             ]);
 
             if ($validator->fails()) {
-                throw ValidationException::withMessages([
-                    'file' => "Row {$rowNumber}: ".$validator->errors()->first(),
-                ]);
+                $this->rowErrors[$rowNumber] = $validator->errors()->all();
+
+                continue;
             }
 
             $leadData = $validator->validated();
@@ -143,6 +146,7 @@ class AdminLeadsImport extends DefaultValueBinder implements SkipsEmptyRows, ToC
             $lead->notes = $leadData['notes'] ?? null;
             $lead->deactivate_reason = $leadData['deactivate_reason'] ?? null;
             $lead->save();
+            $this->addedCount++;
         }
     }
 }

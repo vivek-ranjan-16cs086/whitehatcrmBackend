@@ -223,6 +223,35 @@
 				</div>
 			</div>
 		</div>
+		<div class="modal fade" id="importResultsModal" tabindex="-1" aria-labelledby="importResultsTitle" aria-hidden="true">
+			<div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+				<div class="modal-content">
+					<div class="modal-header">
+						<h5 class="modal-title fw-bold" id="importResultsTitle">Lead import results</h5>
+						<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+					</div>
+					<div class="modal-body">
+						<div id="importResultsMessage" class="alert" role="status"></div>
+						<div class="row g-2 mb-3">
+							<div class="col-4"><div class="border rounded p-2"><strong id="importAddedCount"></strong> Added</div></div>
+							<div class="col-4"><div class="border rounded p-2"><strong id="importSkippedCount"></strong> Skipped</div></div>
+							<div class="col-4"><div class="border rounded p-2"><strong id="importErrorCount"></strong> Errors</div></div>
+						</div>
+						<details id="importErrors" class="border rounded p-3 mb-2">
+							<summary class="fw-semibold text-danger">Errors</summary>
+							<ol class="mt-2 mb-0"></ol>
+						</details>
+						<details id="importWarnings" class="border rounded p-3">
+							<summary class="fw-semibold">Warnings</summary>
+							<ol class="mt-2 mb-0"></ol>
+						</details>
+					</div>
+					<div class="modal-footer">
+						<button type="button" class="btn btn-primary" data-bs-dismiss="modal">Done</button>
+					</div>
+				</div>
+			</div>
+		</div>
 	@endcan
 <div class="modal fade" id="addLeadModal">
 		<div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
@@ -1095,16 +1124,39 @@ $(document).on('change', '#leadPageLength', function () {
 			processData: false,
 			contentType: false,
 			success: function (res) {
-				$('#importLeadsModal').modal('hide');
 				$('#importLeadsForm')[0].reset();
 				$('#leads-table').DataTable().ajax.reload(null, false);
-				Swal.fire({
-					icon: 'success',
-					title: 'Import complete',
-					text: res.message || 'Leads imported successfully.',
-					confirmButtonColor: '#5146d8',
-					customClass: { popup: 'admin-swal-popup' }
-				});
+				$('#importAddedCount').text(res.added);
+				$('#importSkippedCount').text(res.skipped_duplicates);
+				$('#importErrorCount').text(res.error_count);
+				$('#importResultsMessage')
+					.toggleClass('alert-success', !res.error_count)
+					.toggleClass('alert-warning', Boolean(res.error_count))
+					.text(res.error_count ? 'File processed. Review the rows with errors below.' : res.message);
+
+				const sections = [
+					['#importErrors', res.errors, true],
+					['#importWarnings', res.warnings, !res.error_count]
+				];
+				for (const [selector, entries, open] of sections) {
+					const section = $(selector).prop('hidden', entries.length === 0).prop('open', open);
+					const list = section.find('ol').empty();
+					for (const entry of entries) {
+						const item = $('<li>').text(`Row ${entry.row} — ${entry.message}`);
+						if (entry.lead_url) {
+							item.append(' ', $('<a>').attr('href', entry.lead_url).text('Go to lead'));
+						}
+						list.append(item);
+					}
+				}
+
+				const uploadModal = $('#importLeadsModal');
+				const showResults = () => $('#importResultsModal').modal('show');
+				if (uploadModal.is(':visible')) {
+					uploadModal.one('hidden.bs.modal', showResults).modal('hide');
+				} else {
+					showResults();
+				}
 			},
 			error: function (xhr) {
 				const message = xhr.responseJSON?.message || 'Could not import the file.';

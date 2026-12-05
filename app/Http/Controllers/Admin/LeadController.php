@@ -1070,7 +1070,13 @@ $lead->type = !empty($validated['type']) ? $validated['type'] : 'cold';
 			);
 			DB::transaction(fn () => Excel::import($import, $file));
 
-			foreach ($import->duplicateLeads as $duplicateLead) {
+			$warnings = [];
+			foreach ($import->duplicateLeads as $row => $duplicateLead) {
+				$warnings[] = [
+					'row' => $row,
+					'message' => "A lead with phone number {$duplicateLead->phone} already exists.",
+					'lead_url' => route('lead-management.index', ['open_lead' => $duplicateLead->id]),
+				];
 				try {
 					$notificationService->sendToRole('super-admin', [
 						'title' => 'Duplicate Lead Detected From ' . ucfirst(pathinfo($sourceWebsite, PATHINFO_FILENAME)),
@@ -1087,13 +1093,19 @@ $lead->type = !empty($validated['type']) ? $validated['type'] : 'cold';
 				}
 			}
 
-			$skippedDuplicates = count($import->duplicateLeads);
+			$errors = [];
+			foreach ($import->rowErrors as $row => $messages) {
+				$errors[] = ['row' => $row, 'message' => implode(' ', $messages)];
+			}
+
 			return response()->json([
 				'status' => true,
-				'message' => $skippedDuplicates > 0
-					? trans_choice('Skipped :count duplicate lead.|Skipped :count duplicate leads.', $skippedDuplicates)
-					: 'Leads imported successfully.',
-				'skipped_duplicates' => $skippedDuplicates,
+				'message' => 'File processed successfully.',
+				'added' => $import->addedCount,
+				'skipped_duplicates' => count($warnings),
+				'error_count' => count($errors),
+				'errors' => $errors,
+				'warnings' => $warnings,
 			]);
 		} catch (ValidationException $e) {
 			return response()->json([
