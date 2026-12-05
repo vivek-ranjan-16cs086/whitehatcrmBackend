@@ -2,11 +2,11 @@
     $editing = $editing ?? false;
     $prefix = $editing ? 'edit_' : 'add_';
     $fields = \App\Support\LeadFormFields::FIELDS;
-    $lockedFields = ['name', 'phone', 'email', 'message', 'source_page_name', 'project_id', 'source_website'];
+    $lockedFields = ['name', 'phone', 'email', 'message', 'source_page_name', 'project_id'];
 @endphp
 <div class="row g-3">
     @if($editing)
-        <div class="col-12"><p class="text-muted mb-0">Contact details, message, page, source, and project are read-only.</p></div>
+        <div class="col-12"><p class="text-muted mb-0">Contact details, message, page, and project are read-only.</p></div>
     @endif
     @foreach($fields as $field => [$label, $kind])
         @php
@@ -24,9 +24,9 @@
             @if($kind === 'select')
                 <select name="{{ $field }}" id="{{ $id }}" class="form-select" @disabled($locked || ($field === 'assigned_to' && empty($isSuperAdmin)))>
                     @if($field === 'source_website')
-                        <option value="">No website</option>
-                        @foreach($manualLeadSources as $sourceLabel => $value)
-                            <option value="{{ $value }}">{{ $sourceLabel }}</option>
+                        <option value="">Select a source</option>
+                        @foreach($leadOptions['source_website'] as $option)
+                            <option value="{{ $option['value'] }}">{{ $option['label'] }}</option>
                         @endforeach
                     @elseif($field === 'project_id')
                         <option value="">No project</option>
@@ -40,7 +40,7 @@
                             <option value="{{ $currentUser->id }}" selected>{{ $currentUser->name }}</option>
                         @endif
                     @elseif($field !== 'assigned_to')
-                        @if(in_array($field, ['lead_source', 'inventory', 'deactivate_reason']))
+                        @if(in_array($field, ['inventory', 'deactivate_reason']))
                             <option value="">None</option>
                         @endif
                         @foreach($leadOptions[$field] as $option)

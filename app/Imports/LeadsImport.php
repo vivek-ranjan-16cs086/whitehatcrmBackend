@@ -35,7 +35,7 @@ class LeadsImport implements ToCollection, WithHeadingRow, SkipsEmptyRows
 				'email'       => trim((string)($row['email'] ?? '')),
 				'status'      => strtolower(trim((string)($row['status'] ?? 'active'))),
 				'type'        => strtolower(trim((string)($row['type'] ?? 'hot'))),
-				'lead_source' => $row['lead_source'] ?? null,
+				'source_website' => $row['source_website'] ?? $row['source'] ?? $row['lead_source'] ?? null,
 				'inventory'   => $row['inventory'] ?? null,
 				'budget_min'  => $row['budget_min'] ?? null,
 				'budget_max'  => $row['budget_max'] ?? null,

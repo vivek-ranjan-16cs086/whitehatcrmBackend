@@ -33,7 +33,9 @@ class ChatTest extends TestCase
         $this->getJson('/admin/chat/config')->assertUnauthorized();
         $this->getJson('/api/v1/chat/config')->assertUnauthorized();
         $user = $this->user();
-        $this->actingAs($user)->get('/admin/chat')->assertOk()->assertSee('Conversations');
+        $this->actingAs($user)->get('/admin/chat')->assertOk()
+            ->assertSee('Conversations')
+            ->assertSee('id="crmChatRealtimeScript"', false);
         $user->update(['enable' => false]);
         $this->getJson('/admin/chat/config')->assertForbidden();
     }

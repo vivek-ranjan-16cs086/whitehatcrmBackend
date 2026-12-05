@@ -13,7 +13,7 @@ class LeadOptionsService
     {
         $columns = array_flip(Schema::getColumnListing('leads'));
         $options = ['deactivate_reason' => app(DeactivationReasonService::class)->values()];
-        foreach (['status', 'type', 'visit_status', 'lead_source', 'inventory'] as $field) {
+        foreach (['status', 'type', 'visit_status', 'source_website', 'inventory'] as $field) {
             $values = collect();
             if (isset($columns[$field])) {
                 $values = $values->merge(Lead::query()->whereNotNull($field)
@@ -36,7 +36,7 @@ class LeadOptionsService
     {
         $columns = array_flip(Schema::getColumnListing('leads'));
         $options = ['deactivate_reason' => app(DeactivationReasonService::class)->values()];
-        foreach (['status', 'type', 'visit_status', 'lead_source', 'inventory', 'source_website'] as $field) {
+        foreach (['status', 'type', 'visit_status', 'source_website', 'inventory'] as $field) {
             $query = Lead::query();
             if (! $user->canViewAllLeads()) {
                 $query->where('assigned_to', $user->id);

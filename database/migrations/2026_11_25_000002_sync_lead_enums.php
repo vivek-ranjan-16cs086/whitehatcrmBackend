@@ -18,6 +18,12 @@ return new class extends Migration
         $columns = array_column($connection->getSchemaBuilder()->getColumns('leads'), null, 'name');
         $changes = [];
         foreach (config('lead-enums') as $field => $definition) {
+            // This migration predates consolidation of lead sources into source_website.
+            $field = $field === 'source_website' ? 'lead_source' : $field;
+            if (! isset($columns[$field])) {
+                continue;
+            }
+
             $column = $grammar->wrap($field);
             $collation = $columns[$field]['collation'];
             $collationClause = $collation ? ' COLLATE '.$grammar->wrap($collation) : '';

@@ -9,7 +9,7 @@ use Carbon\Carbon;
 
 class LeadHeaderFilterService
 {
-    public const FIELDS = ['source_website', 'lead_source', 'source_page_name', 'assigned_to', 'status', 'deactivate_reason', 'visit_date', 'visit_status', 'inventory', 'project_id', 'type'];
+    public const FIELDS = ['source_website', 'source_page_name', 'assigned_to', 'status', 'deactivate_reason', 'visit_date', 'visit_status', 'inventory', 'project_id', 'type'];
 
     public function __construct(private LeadEnumOptions $enums) {}
 
@@ -22,7 +22,7 @@ class LeadHeaderFilterService
             $empty = $values->contains(fn ($value) => $value === null || $value === '');
             $values = $values->filter(fn ($value) => $value !== null && $value !== '');
             $options[$field] = match (true) {
-                isset(config('lead-enums')[$field]) => $this->enums->options($field),
+                $field !== 'source_website' && isset(config('lead-enums')[$field]) => $this->enums->options($field),
                 $field === 'assigned_to' => User::with('roles')->whereIn('id', $values)->orderBy('name')->get()->map(fn ($owner) => [
                     'value' => (string) $owner->id,
                     'label' => $owner->name.($owner->roles->isNotEmpty() ? ' - '.$owner->roles->pluck('name')->join(', ') : ''),
@@ -34,7 +34,7 @@ class LeadHeaderFilterService
                     'label' => (string) $value,
                 ])->values()->all(),
             };
-            if ($empty && $field !== 'lead_source') {
+            if ($empty) {
                 array_unshift($options[$field], ['value' => '__empty__', 'label' => $field === 'assigned_to' ? 'Unassigned' : 'Not set']);
             }
         }

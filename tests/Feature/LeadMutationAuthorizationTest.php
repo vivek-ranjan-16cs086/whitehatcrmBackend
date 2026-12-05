@@ -37,14 +37,14 @@ class LeadMutationAuthorizationTest extends TestCase
         $this->actingAs($executive, 'api');
 
         $this->getJson('/api/v1/all-users')->assertForbidden();
-        $this->postJson('/api/v1/create-lead', ['name' => 'Self assigned lead'])->assertOk();
+        $this->postJson('/api/v1/create-lead', ['name' => 'Self assigned lead', 'source_website' => 'Referral'])->assertOk();
         $other = User::factory()->create();
         $this->postJson('/api/v1/create-lead', [
             'name' => 'Lead with another assignee in the request',
             'assigned_to' => $other->id,
         ])->assertOk();
 
-        $this->assertDatabaseHas('leads', ['name' => 'Self assigned lead', 'assigned_to' => $executive->id]);
+        $this->assertDatabaseHas('leads', ['name' => 'Self assigned lead', 'assigned_to' => $executive->id, 'source_website' => 'Referral']);
         $this->assertDatabaseHas('leads', ['name' => 'Lead with another assignee in the request', 'assigned_to' => $executive->id]);
     }
 
@@ -134,12 +134,14 @@ class LeadMutationAuthorizationTest extends TestCase
         $this->postJson('/api/v1/leads/update-lead-status/'.$lead->id, [
             'status' => 'active',
             'note' => 'Reached the buyer',
+            'source_website' => 'Calling',
         ])->assertOk()->assertJsonPath('data.follow_up_date', null);
 
         $this->assertDatabaseHas('leads', [
             'id' => $lead->id,
             'status' => 'active',
             'follow_up_date' => null,
+            'source_website' => 'Calling',
         ]);
     }
 

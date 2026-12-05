@@ -70,26 +70,26 @@ class ApiLeadAuthorizationTest extends TestCase
     public function test_source_and_visit_filters_work_individually_together_and_on_both_routes(): void
     {
         $user = $this->userWithLeadViewPermission();
-        $match = Lead::create(['name' => 'Matching', 'assigned_to' => $user->id, 'lead_source' => 'Facebook', 'visit_status' => 'scheduled']);
-        Lead::create(['name' => 'Other visit', 'assigned_to' => $user->id, 'lead_source' => 'Facebook', 'visit_status' => 'not_scheduled']);
-        Lead::create(['name' => 'Other source', 'assigned_to' => $user->id, 'lead_source' => 'Referral', 'visit_status' => 'scheduled']);
-        Lead::create(['name' => 'Private match', 'assigned_to' => User::factory()->create()->id, 'lead_source' => 'Facebook', 'visit_status' => 'scheduled']);
+        $match = Lead::create(['name' => 'Matching', 'assigned_to' => $user->id, 'source_website' => 'Facebook', 'visit_status' => 'scheduled']);
+        Lead::create(['name' => 'Other visit', 'assigned_to' => $user->id, 'source_website' => 'Facebook', 'visit_status' => 'not_scheduled']);
+        Lead::create(['name' => 'Other source', 'assigned_to' => $user->id, 'source_website' => 'Referral', 'visit_status' => 'scheduled']);
+        Lead::create(['name' => 'Private match', 'assigned_to' => User::factory()->create()->id, 'source_website' => 'Facebook', 'visit_status' => 'scheduled']);
 
         $this->actingAs($user, 'api');
         foreach (['/api/v1/leads', '/api/v1/get-leads'] as $route) {
             foreach ([
-                ['lead_source' => 'Facebook'],
+                ['source_website' => 'Facebook'],
                 ['visit_status' => 'scheduled'],
             ] as $filters) {
                 $this->getJson($route.'?'.http_build_query($filters))
                     ->assertOk()->assertJsonPath('data.total_leads', 2)->assertJsonCount(2, 'data.leads');
             }
-            $this->getJson($route.'?'.http_build_query(['lead_source' => 'Facebook', 'visit_status' => 'scheduled', 'status' => 'active', 'type' => 'hot']))
+            $this->getJson($route.'?'.http_build_query(['source_website' => 'Facebook', 'visit_status' => 'scheduled', 'status' => 'active', 'type' => 'hot']))
                 ->assertOk()->assertJsonPath('data.total_leads', 1)
                 ->assertJsonPath('data.leads.0.id', $match->id)->assertJsonCount(1, 'data.leads');
-            $this->getJson($route.'?lead_source=&visit_status=')
+            $this->getJson($route.'?source_website=&visit_status=')
                 ->assertOk()->assertJsonPath('data.total_leads', 3);
-            $this->getJson($route.'?lead_source=Unknown')
+            $this->getJson($route.'?source_website=Unknown')
                 ->assertOk()->assertJsonPath('data.total_leads', 0)->assertJsonCount(0, 'data.leads');
         }
     }
@@ -98,7 +98,7 @@ class ApiLeadAuthorizationTest extends TestCase
     {
         $user = $this->userWithLeadViewPermission();
         $websiteLead = Lead::create(['name' => 'Website lead', 'assigned_to' => $user->id, 'source_website' => 'whitehat.realty', 'visit_status' => 'scheduled']);
-        Lead::create(['name' => 'Manual lead', 'assigned_to' => $user->id, 'lead_source' => 'Whitehat', 'visit_status' => 'scheduled']);
+        Lead::create(['name' => 'Manual lead', 'assigned_to' => $user->id, 'source_website' => 'Whitehat', 'visit_status' => 'scheduled']);
         Lead::create(['name' => 'Other visit', 'assigned_to' => $user->id, 'source_website' => 'whitehat.realty', 'visit_status' => 'not_scheduled']);
         Lead::create(['name' => 'Private website lead', 'assigned_to' => User::factory()->create()->id, 'source_website' => 'whitehat.realty', 'visit_status' => 'scheduled']);
         Lead::create(['name' => 'Unrelated lead', 'assigned_to' => $user->id, 'source_website' => 'facebook.com', 'visit_status' => 'scheduled']);
@@ -106,10 +106,10 @@ class ApiLeadAuthorizationTest extends TestCase
         $this->actingAs($user, 'api');
         foreach (['/api/v1/leads', '/api/v1/get-leads'] as $route) {
             foreach (['Whitehat', 'whitehat', ' Whitehat '] as $source) {
-                $this->getJson($route.'?'.http_build_query(['lead_source' => $source, 'visit_status' => 'scheduled']))
+                $this->getJson($route.'?'.http_build_query(['source_website' => $source, 'visit_status' => 'scheduled']))
                     ->assertOk()->assertJsonPath('data.total_leads', 2)->assertJsonCount(2, 'data.leads');
             }
-            $this->getJson($route.'?lead_source=whitehat.realty&visit_status=scheduled')
+            $this->getJson($route.'?source_website=whitehat.realty&visit_status=scheduled')
                 ->assertOk()->assertJsonPath('data.total_leads', 1)->assertJsonPath('data.leads.0.id', $websiteLead->id);
         }
     }
@@ -117,7 +117,7 @@ class ApiLeadAuthorizationTest extends TestCase
     public function test_source_and_visit_filters_reject_non_string_and_oversized_values(): void
     {
         $this->actingAs($this->userWithLeadViewPermission(), 'api');
-        foreach (['lead_source', 'visit_status'] as $field) {
+        foreach (['source_website', 'visit_status'] as $field) {
             foreach ([['scheduled'], str_repeat('x', 256)] as $value) {
                 $this->getJson('/api/v1/leads?'.http_build_query([$field => $value]))
                     ->assertUnprocessable()->assertJsonValidationErrors($field);

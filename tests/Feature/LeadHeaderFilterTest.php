@@ -35,17 +35,17 @@ class LeadHeaderFilterTest extends TestCase
         $options = app(LeadHeaderFilterService::class)->forUser($admin);
         $this->assertSame([['value' => 'db.example', 'label' => 'db.example']], $options['source_website']);
         $this->assertSame([['value' => 'DB Page', 'label' => 'DB Page']], $options['source_page_name']);
-        $api = $this->getJson('/api/v1/lead-options')->assertOk();
-        foreach ($api->json('data') as $field => $definition) {
+        $enums = app(\App\Services\LeadEnumOptions::class);
+        foreach (['status', 'type', 'visit_status', 'inventory', 'deactivate_reason'] as $field) {
             $choices = array_values(array_filter($options[$field], fn ($option) => $option['value'] !== '__empty__'));
-            $this->assertSame($definition['options'], $choices, $field);
+            $this->assertSame($enums->options($field), $choices, $field);
         }
         $this->assertSame([['value' => (string) $owner->id, 'label' => 'Actual Owner']], $options['assigned_to']);
         $this->assertSame([['value' => (string) $project->id, 'label' => 'Actual Project']], $options['project_id']);
         $this->assertSame([['value' => '2026-11-20', 'label' => '20 Nov 2026']], $options['visit_date']);
         $this->actingAs($admin)->get(route('lead-management.index'))->assertOk()
             ->assertSee('data-lead-column-filter="source_page_name"', false)
-            ->assertSee('data-lead-column-filter="lead_source"', false)
+            ->assertSee('data-lead-column-filter="source_website"', false)
             ->assertSee('data-lead-column-filter="deactivate_reason"', false);
     }
 
@@ -53,15 +53,15 @@ class LeadHeaderFilterTest extends TestCase
     {
         $admin = $this->admin();
         Lead::create(['name' => 'Facebook form', 'source_website' => 'facebook.com']);
-        Lead::create(['name' => 'Facebook channel', 'lead_source' => 'Facebook']);
-        $referral = Lead::create(['name' => 'Referral', 'lead_source' => 'Referral', 'status' => 'deactive']);
+        Lead::create(['name' => 'Facebook channel', 'source_website' => 'Facebook']);
+        $referral = Lead::create(['name' => 'Referral', 'source_website' => 'Referral', 'status' => 'deactive']);
         $referral->forceFill(['deactivate_reason' => 'Budget'])->save();
 
-        $this->actingAs($admin)->getJson(route('lead-management.ajax-list', ['header_filters' => ['lead_source' => 'Facebook']]))
+        $this->actingAs($admin)->getJson(route('lead-management.ajax-list', ['header_filters' => ['source_website' => 'Facebook']]))
             ->assertOk()->assertJsonPath('recordsFiltered', 2);
-        $this->getJson(route('lead-management.ajax-list', ['header_filters' => ['lead_source' => 'Referral', 'deactivate_reason' => 'Budget']]))
+        $this->getJson(route('lead-management.ajax-list', ['header_filters' => ['source_website' => 'Referral', 'deactivate_reason' => 'Budget']]))
             ->assertOk()->assertJsonPath('recordsFiltered', 1)->assertJsonPath('data.0.lead_id', $referral->id);
-        $this->getJson(route('lead-management.ajax-list', ['header_filters' => ['lead_source' => 'Calling']]))
+        $this->getJson(route('lead-management.ajax-list', ['header_filters' => ['source_website' => 'Calling']]))
             ->assertOk()->assertJsonPath('recordsFiltered', 0);
     }
 

@@ -16,10 +16,11 @@ return [
         'default' => 'not_scheduled',
         'values' => ['not_scheduled', 'scheduled', 'visited', 'cancelled', 're-visit-plan', 're-visit-done'],
     ],
-    'lead_source' => [
-        'description' => 'Channel that generated the lead.',
+    'source_website' => [
+        'description' => 'Website or channel that generated the lead.',
         'default' => null,
         'values' => [
+            'facebook.com', 'whitehat.realty', '360propguide.com', 'Manual',
             'Calling', 'Whitehat', 'WHATSAPP', 'CATCHING', 'Youtube', '4QT', '360youtube', '99Acre',
             'Advert IQ', 'Referral', 'Other', 'Facebook', 'Instagram', 'Housing.com', 'PPC', 'Google',
             '360propguide Website', 'Static Websites', 'IVR', 'Walk-in', 'Broker', 'Dealer', 'Print Media', 'Out Door Media',

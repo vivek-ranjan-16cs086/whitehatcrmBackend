@@ -59,6 +59,15 @@ class LeadEnumOptions
             return 'Visit Done';
         }
 
+        if ($field === 'source_website') {
+            return match ($value) {
+                'facebook.com' => 'Facebook (website)',
+                'whitehat.realty' => 'Whitehat Realty',
+                '360propguide.com' => '360PropGuide',
+                default => $value,
+            };
+        }
+
         return in_array($field, ['status', 'type', 'visit_status'], true) ? Str::headline($value) : $value;
     }
 }

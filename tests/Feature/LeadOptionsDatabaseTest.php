@@ -13,6 +13,27 @@ class LeadOptionsDatabaseTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_source_migration_backfills_manual_and_missing_sources_before_dropping_column(): void
+    {
+        $migration = require database_path('migrations/2026_12_05_000001_consolidate_lead_sources.php');
+        $migration->down();
+
+        DB::table('leads')->insert([
+            ['name' => 'Manual import', 'source_website' => 'Manual', 'lead_source' => 'Out Door Media'],
+            ['name' => 'Missing source', 'source_website' => null, 'lead_source' => 'Referral'],
+            ['name' => 'Website lead', 'source_website' => 'facebook.com', 'lead_source' => 'Referral'],
+            ['name' => 'No legacy source', 'source_website' => 'Manual', 'lead_source' => null],
+        ]);
+
+        $migration->up();
+
+        $this->assertFalse(\Illuminate\Support\Facades\Schema::hasColumn('leads', 'lead_source'));
+        $this->assertDatabaseHas('leads', ['name' => 'Manual import', 'source_website' => 'Out Door Media']);
+        $this->assertDatabaseHas('leads', ['name' => 'Missing source', 'source_website' => 'Referral']);
+        $this->assertDatabaseHas('leads', ['name' => 'Website lead', 'source_website' => 'facebook.com']);
+        $this->assertDatabaseHas('leads', ['name' => 'No legacy source', 'source_website' => 'Manual']);
+    }
+
     public function test_retired_not_available_status_is_hidden_and_existing_leads_are_converted(): void
     {
         $legacy = Lead::create(['name' => 'Legacy lead', 'status' => 'not_available']);
@@ -61,7 +82,10 @@ class LeadOptionsDatabaseTest extends TestCase
             ->assertJsonPath('data.status.description', config('lead-enums.status.description'));
 
         foreach (config('lead-enums') as $field => $definition) {
-            $this->assertSame($definition['values'], array_column($response->json("data.{$field}.options"), 'value'));
+            $expected = $field === 'status'
+                ? array_values(array_diff($definition['values'], ['visit']))
+                : $definition['values'];
+            $this->assertSame($expected, array_column($response->json("data.{$field}.options"), 'value'));
         }
 
         $this->getJson('/api/v1/status-list')
@@ -101,35 +125,34 @@ class LeadOptionsDatabaseTest extends TestCase
     {
         $user = User::factory()->create();
         $other = User::factory()->create();
-        Lead::create(['name' => 'Visible', 'assigned_to' => $user->id, 'lead_source' => 'Exact CASE Source', 'source_website' => 'actual.example']);
-        Lead::create(['name' => 'Private', 'assigned_to' => $other->id, 'lead_source' => 'Private source']);
-        $deleted = Lead::create(['name' => 'Deleted', 'assigned_to' => $user->id, 'lead_source' => 'Deleted source']);
+        Lead::create(['name' => 'Visible', 'assigned_to' => $user->id, 'source_website' => 'Exact CASE Source']);
+        Lead::create(['name' => 'Private', 'assigned_to' => $other->id, 'source_website' => 'Private source']);
+        $deleted = Lead::create(['name' => 'Deleted', 'assigned_to' => $user->id, 'source_website' => 'Deleted source']);
         $deleted->delete();
         $options = app(LeadOptionsService::class)->filtersFor($user);
-        $this->assertSame(['Exact CASE Source'], $options['lead_source']);
-        $this->assertSame(['actual.example'], $options['source_website']);
+        $this->assertSame(['Exact CASE Source'], $options['source_website']);
     }
 
     public function test_options_follow_database_values_without_static_fallbacks(): void
     {
         $service = app(LeadOptionsService::class);
-        $this->assertSame([], $service->all()['lead_source']);
+        $this->assertSame([], $service->all()['source_website']);
         DB::table('leads')->insert([
             'name' => 'Database options', 'status' => 'custom-status', 'type' => 'custom-type',
             'visit_status' => 'custom-visit', 'deactivate_reason' => 'Custom reason',
-            'lead_source' => 'Custom source', 'inventory' => 'Custom property',
+            'source_website' => 'Custom source', 'inventory' => 'Custom property',
         ]);
         $options = $service->all();
         foreach (['status' => 'custom-status', 'type' => 'custom-type', 'visit_status' => 'custom-visit',
-            'lead_source' => 'Custom source', 'inventory' => 'Custom property'] as $field => $value) {
+            'source_website' => 'Custom source', 'inventory' => 'Custom property'] as $field => $value) {
             $this->assertContains($value, $options[$field]);
         }
-        $this->assertNotContains('Calling', $options['lead_source']);
+        $this->assertNotContains('Calling', $options['source_website']);
         $this->assertNotContains('ready-to-buy', $options['type']);
-        DB::table('leads')->update(['lead_source' => 'Changed source']);
-        $this->assertSame(['Changed source'], $service->all()['lead_source']);
+        DB::table('leads')->update(['source_website' => 'Changed source']);
+        $this->assertSame(['Changed source'], $service->all()['source_website']);
         Lead::firstOrFail()->delete();
-        $this->assertSame([], $service->all()['lead_source']);
+        $this->assertSame([], $service->all()['source_website']);
     }
 
     public function test_unused_enum_choices_are_not_offered_as_saved_values(): void

@@ -68,10 +68,10 @@
 							<th>Name</th>
 							<th>Phone</th>
 							<th>Message</th>
-							<th class="lead-filter-heading"><span>Source</span>
-                                <select class="form-select form-select-sm lead-column-filter" data-lead-column-filter="lead_source" aria-label="Filter Source">
+							<th class="lead-filter-heading" data-export-heading="Source Website"><span>Source</span>
+                                <select class="form-select form-select-sm lead-column-filter" data-lead-column-filter="source_website" aria-label="Filter Source">
                                     <option value="">All</option>
-                                    @foreach($headerFilters['lead_source'] as $option)
+                                    @foreach($headerFilters['source_website'] as $option)
                                         <option value="{{ $option['value'] }}">{{ $option['label'] }}</option>
                                     @endforeach
                                 </select>
@@ -169,7 +169,7 @@
 					</div>
 					<div class="modal-body">
 						<p class="text-muted">
-							Choose a default lead source for rows that leave <code>lead_source</code> blank.
+							Choose a default lead source for rows that leave <code>source_website</code> blank.
 							Use the Excel template for dropdowns. Enter follow-up dates as YYYY-MM-DD, with an optional time in HH:MM.
 						</p>
 						<a class="btn btn-sm btn-outline-secondary mb-3" href="{{ route('lead-managment.import-template', ['format' => 'xlsx']) }}" download>
@@ -179,19 +179,10 @@
 							@csrf
 							<div class="mb-3">
 								<label for="import_source" class="form-label">Default lead source</label>
-								<select id="import_source" name="lead_source" class="form-select">
+								<select id="import_source" name="source_website" class="form-select">
 									<option value="">No default</option>
-									@foreach($leadOptions['lead_source'] as $option)
+									@foreach($leadOptions['source_website'] as $option)
 										<option value="{{ $option['value'] }}">{{ $option['label'] }}</option>
-									@endforeach
-								</select>
-							</div>
-							<div class="mb-3">
-								<label for="import_source_website" class="form-label">Source website</label>
-								<select id="import_source_website" name="source_website" class="form-select">
-									<option value="">No website</option>
-									@foreach($manualLeadSources as $label => $value)
-										<option value="{{ $value }}">{{ $label }}</option>
 									@endforeach
 								</select>
 							</div>
@@ -552,7 +543,7 @@ $(document).on('click', '#clearLeadSelection', function () {
 
 function leadExportHeading(data, column, node) {
     const label = $(node).find('span').first();
-    return label.length ? label.text() : $('<div>').html(data).text();
+    return node?.dataset.exportHeading ?? (label.length ? label.text() : $('<div>').html(data).text());
 }
 
 const leadHeaderFilters = {};
@@ -647,7 +638,10 @@ d.open_lead_id = pendingLeadId;
 				{ data: 'phone' },
 
 				{ data: 'message', className: 'lead-message-cell' },
-				{ data: 'source_display' },
+				{
+					data: 'source_website',
+					render: (data, type, row) => type === 'export' && !row.edit_data?.source_website ? '' : data
+				},
 
 				{
 					data: 'source_page_name',
@@ -718,22 +712,22 @@ d.open_lead_id = pendingLeadId;
 						{
 							extend: 'excelHtml5',
 							title: 'Leads',
-							exportOptions: { columns: [1,2,3,4,5,6,7,8,9,10,11,12,13], orthogonal: 'export' }
+							exportOptions: { columns: [1,2,3,4,5,6,7,8,9,10,11,12,13], orthogonal: 'export', format: { header: leadExportHeading } }
 						},
 						{
 							extend: 'csv',
 							title: 'Leads',
-							exportOptions: { columns: [1,2,3,4,5,6,7,8,9,10,11,12,13], orthogonal: 'export' }
+							exportOptions: { columns: [1,2,3,4,5,6,7,8,9,10,11,12,13], orthogonal: 'export', format: { header: leadExportHeading } }
 						},
 						{
 							extend: 'pdfHtml5',
 							title: 'Leads',
-							exportOptions: { columns: [1,2,3,4,5,6,7,8,9,10,11,12,13], orthogonal: 'export' }
+							exportOptions: { columns: [1,2,3,4,5,6,7,8,9,10,11,12,13], orthogonal: 'export', format: { header: leadExportHeading } }
 						},
 						{
 							extend: 'print',
 							title: 'Leads',
-							exportOptions: { columns: [1,2,3,4,5,6,7,8,9,10,11,12,13], orthogonal: 'export' }
+							exportOptions: { columns: [1,2,3,4,5,6,7,8,9,10,11,12,13], orthogonal: 'export', format: { header: leadExportHeading } }
 						}
 					]
 				}
@@ -857,7 +851,7 @@ $(document).on('change', '#leadPageLength', function () {
 		const fields = [
 			'name', 'phone', 'email', 'message', 'external_id', 'status', 'type',
 			'source_page_name', 'follow_up_date', 'visit_status', 'visit_date',
-			'project_id', 'sub_response_id', 'deactivate_reason', 'lead_source',
+			'project_id', 'sub_response_id', 'deactivate_reason', 'source_website',
 			'notes', 'inventory', 'budget_min', 'budget_max', 'remarks',
 			'source_page_id', 'source_form_id', 'source_form_name', 'campaign_id',
 			'campaign_name', 'adset_id', 'adset_name', 'ad_id', 'ad_name',
@@ -881,13 +875,6 @@ $(document).on('change', '#leadPageLength', function () {
             }
             input.val(value);
 		});
-
-		const sourceSelect = $('#edit_source_website');
-		const source = lead.source_website || $(this).data('source') || '';
-		if (source && !sourceSelect.find('option').toArray().some(option => option.value === source)) {
-			sourceSelect.append(new Option(source, source));
-		}
-		sourceSelect.val(source);
 
 		if ($('#edit_assigned').hasClass("select2-hidden-accessible")) {
 			$('#edit_assigned').select2('destroy');
@@ -1059,7 +1046,6 @@ $(document).on('change', '#leadPageLength', function () {
                 source_page_name: $('#add_source_page_name').val(),
                 visit_status: $('#add_visit_status').val(),
                 visit_date: $('#add_visit_date').val(),
-                lead_source: $('#add_lead_source').val(),
                 inventory: $('#add_inventory').val(),
                 project_id: $('#add_project_id').val(),
                 budget_min: $('#add_budget_min').val(),

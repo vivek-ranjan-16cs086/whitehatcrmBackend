@@ -128,7 +128,7 @@ class AdminManualLeadSourceTest extends TestCase
             'phone' => '1234567890',
             'email' => null,
             'message' => null,
-            'source_website' => 'facebook.com',
+            'source_website' => 'whitehat.realty',
             'source_page_name' => null,
             'status' => 'follow_up',
             'type' => 'warm',
@@ -268,28 +268,28 @@ class AdminManualLeadSourceTest extends TestCase
         ]);
     }
 
-    public function test_create_and_import_accept_enum_sources_without_a_website(): void
+    public function test_create_and_import_use_the_same_source_field(): void
     {
         $user = $this->userWithCreateLeadPermission();
         $this->actingAs($user)->postJson(route('lead-managment.store'), [
             'name' => 'Inbound referral',
             'phone' => '5550012345',
-            'lead_source' => 'Referral',
+            'source_website' => 'Referral',
         ])->assertOk();
-        $this->assertDatabaseHas('leads', ['name' => 'Inbound referral', 'lead_source' => 'Referral']);
+        $this->assertDatabaseHas('leads', ['name' => 'Inbound referral', 'source_website' => 'Referral']);
 
         $csv = UploadedFile::fake()->createWithContent('leads.csv',
-            "name,lead_source,status,type,visit_status,inventory,deactivate_reason\n"
+            "name,source_website,status,type,visit_status,inventory,deactivate_reason\n"
             ."Default source,,active,ready-to-buy,re-visit-plan,Studio Apartment,\n"
             ."Row source,WHATSAPP,deactive,cold,cancelled,Villa,Budget\n"
         );
-        $this->postJson(route('lead-managment.import'), ['lead_source' => 'Calling', 'file' => $csv])->assertOk();
+        $this->postJson(route('lead-managment.import'), ['source_website' => 'Calling', 'file' => $csv])->assertOk();
         $this->assertDatabaseHas('leads', [
-            'name' => 'Default source', 'lead_source' => 'Calling', 'type' => 'ready-to-buy',
+            'name' => 'Default source', 'source_website' => 'Calling', 'type' => 'ready-to-buy',
             'visit_status' => 're-visit-plan', 'inventory' => 'Studio Apartment',
         ]);
         $this->assertDatabaseHas('leads', [
-            'name' => 'Row source', 'lead_source' => 'WHATSAPP', 'status' => 'deactive', 'deactivate_reason' => 'Budget',
+            'name' => 'Row source', 'source_website' => 'WHATSAPP', 'status' => 'deactive', 'deactivate_reason' => 'Budget',
         ]);
     }
 
@@ -383,9 +383,9 @@ class AdminManualLeadSourceTest extends TestCase
         $workbook = IOFactory::createReader('Xlsx')->load($download->getRealPath());
         $leads = $workbook->getSheet(0);
         $headers = $leads->toArray()[0];
-        $api = $this->getJson('/api/v1/lead-options')->assertOk();
+        $options = app(\App\Services\LeadEnumOptions::class);
 
-        foreach ($api->json('data') as $field => $definition) {
+        foreach (array_keys(config('lead-enums')) as $field) {
             $headerIndex = array_search(Str::headline($field), $headers, true);
             $this->assertNotFalse($headerIndex);
             $column = Coordinate::stringFromColumnIndex($headerIndex + 1);
@@ -395,7 +395,7 @@ class AdminManualLeadSourceTest extends TestCase
             $range = $workbook->getNamedRange($validation->getFormula1());
             [, $address] = explode('!', $range->getRange(), 2);
             $this->assertSame(
-                array_column($definition['options'], 'label'),
+                array_column($options->options($field), 'label'),
                 array_column($range->getWorksheet()->rangeToArray(str_replace('$', '', $address)), 0),
             );
         }
@@ -425,14 +425,13 @@ class AdminManualLeadSourceTest extends TestCase
         $this->assertDatabaseCount('leads', 1);
         $this->assertDatabaseHas('leads', [
             'name' => 'Workbook lead', 'phone' => '0987654321', 'status' => 'follow_up',
-            'type' => 'cold', 'lead_source' => 'Out Door Media', 'visit_status' => 'visited',
+            'type' => 'cold', 'source_website' => 'Out Door Media', 'visit_status' => 'visited',
             'follow_up_date' => '2026-11-26 16:45:00',
             'assigned_to' => $salesperson->id,
         ]);
         $this->getJson(route('lead-management.ajax-list'))
             ->assertOk()
-            ->assertJsonPath('data.0.source_website', 'Manual')
-            ->assertJsonPath('data.0.source_display', 'Out Door Media');
+            ->assertJsonPath('data.0.source_website', 'Out Door Media');
     }
 
     private function userWithCreateLeadPermission(): User

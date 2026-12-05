@@ -36,7 +36,7 @@ class AdminLeadsImport extends DefaultValueBinder implements ToCollection, WithC
         'follow_up_date',
         'notes',
         'source_page_name',
-        'lead_source',
+        'source_website',
         'visit_status',
         'inventory',
         'deactivate_reason',
@@ -46,7 +46,6 @@ class AdminLeadsImport extends DefaultValueBinder implements ToCollection, WithC
     public function __construct(
         private readonly LeadEnumOptions $enums,
         private readonly string $sourceWebsite,
-        private readonly ?string $leadSource,
         private readonly bool $excelDates = false,
         private readonly array $assignees = [],
     ) {}
@@ -77,8 +76,16 @@ class AdminLeadsImport extends DefaultValueBinder implements ToCollection, WithC
         $headings = array_flip(self::HEADINGS);
 
         foreach ($rows as $index => $row) {
+            $values = $row->toArray();
+            // Accept source headings from previous templates and lead exports.
+            foreach (['source', 'lead_source'] as $legacyHeading) {
+                if (trim((string) ($values['source_website'] ?? '')) === '') {
+                    $values['source_website'] = $values[$legacyHeading] ?? null;
+                }
+            }
+
             $data = array_filter(
-                array_intersect_key($row->toArray(), $headings),
+                array_intersect_key($values, $headings),
                 fn ($value) => trim((string) $value) !== '',
             );
             $rowNumber = $index + 2;
@@ -122,6 +129,7 @@ class AdminLeadsImport extends DefaultValueBinder implements ToCollection, WithC
                 'email' => 'nullable|email|max:255',
                 'message' => 'nullable|string',
                 ...$enumRules,
+                'source_website' => 'nullable|string|max:255',
                 'follow_up_date' => 'nullable|date',
                 'notes' => 'nullable|string',
                 'source_page_name' => 'nullable|string|max:255',
@@ -137,8 +145,7 @@ class AdminLeadsImport extends DefaultValueBinder implements ToCollection, WithC
             $leadData = $validator->validated();
             $leadData['name'] ??= 'Unnamed lead';
             $leadData['phone'] = $phone !== '' ? $phone : null;
-            $leadData['source_website'] = $this->sourceWebsite;
-            $leadData['lead_source'] ??= $this->leadSource;
+            $leadData['source_website'] ??= $this->sourceWebsite;
             $leadData['status'] = $leadData['status'] ?? 'active';
             $leadData['type'] = $leadData['type'] ?? 'hot';
 

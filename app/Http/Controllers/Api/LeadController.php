@@ -21,6 +21,7 @@ use App\Services\NotificationService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator; 
 use Illuminate\Support\Facades\Artisan; 
+use Illuminate\Validation\Rule;
 
 class LeadController extends BaseController
 {
@@ -39,7 +40,7 @@ class LeadController extends BaseController
     public function getLeads(Request $request): JsonResponse
 	{
 		$request->validate([
-			'lead_source' => 'nullable|string|max:255',
+			'source_website' => 'nullable|string|max:255',
 			'visit_status' => 'nullable|string|max:255',
 		]);
 
@@ -56,8 +57,8 @@ class LeadController extends BaseController
             $endDate = $request->get('end_date'); 
 			$query = $this->leadService->getLeads($request)->with('project');
 
-			if ($request->filled('lead_source')) {
-				$query->forLeadSource($request->input('lead_source'));
+			if ($request->filled('source_website')) {
+				$query->forLeadSource($request->input('source_website'));
 			}
 			if ($request->filled('visit_status')) {
 				$query->where('visit_status', $request->input('visit_status'));
@@ -376,7 +377,10 @@ class LeadController extends BaseController
 
 						'deactivate_reason' => ['sometimes', 'nullable', 'string', app(LeadEnumOptions::class)->rule('deactivate_reason')],
 
-						'lead_source' => ['sometimes', 'nullable', 'string', app(LeadEnumOptions::class)->rule('lead_source')],
+						'source_website' => ['sometimes', 'nullable', 'string', Rule::in([
+							...app(LeadEnumOptions::class)->values('source_website'),
+							$lead->source_website,
+						])],
 						'budget.min' => 'sometimes|nullable|numeric|min:0',
 						'budget.max' => 'sometimes|nullable|numeric|gte:budget.min',
 
@@ -429,8 +433,8 @@ class LeadController extends BaseController
 						$lead->type = $request->type;
 					}
 
-					if ($request->has('lead_source')) {
-						$lead->lead_source = $request->lead_source;
+					if ($request->has('source_website')) {
+						$lead->source_website = $request->source_website;
 					}
 
 					if ($request->has('budget')) {
@@ -483,7 +487,7 @@ class LeadController extends BaseController
 					}
 
 					foreach ([
-						'lead_source' => 'Lead source',
+						'source_website' => 'Lead source',
 						'inventory' => 'Inventory',
 						'remarks' => 'Remarks',
 						'sub_response_id' => 'Sub-response',
@@ -543,7 +547,7 @@ class LeadController extends BaseController
 		foreach (config('lead-enums') as $field => $definition) {
 			$data[$field] = [
 				'description' => $definition['description'],
-				'options' => $enums->options($field),
+				'options' => $field === 'status' ? $this->statusOptions($enums) : $enums->options($field),
 			];
 		}
 
@@ -553,7 +557,7 @@ class LeadController extends BaseController
 	public function getStatusList(Request $request, LeadEnumOptions $options): JsonResponse
 	{
 		$filters = $request->validate(['type' => 'nullable|in:follow_up']);
-		$formattedStatus = $options->options('status');
+		$formattedStatus = $this->statusOptions($options);
 
 		if (($filters['type'] ?? null) === 'follow_up') {
 			$formattedStatus = array_values(array_filter($formattedStatus, fn (array $status) =>
@@ -568,15 +572,23 @@ class LeadController extends BaseController
 			]
 		]);
 	}
+
+	private function statusOptions(LeadEnumOptions $enums): array
+	{
+		return array_values(array_filter(
+			$enums->options('status'),
+			fn (array $status) => strcasecmp($status['value'], 'visit') !== 0,
+		));
+	}
 	
 	public function getLeadSourceList()
 	{
-		$formattedSources = app(LeadEnumOptions::class)->options('lead_source');
+		$formattedSources = app(LeadEnumOptions::class)->options('source_website');
 
 		return response()->json([
 			'success' => true,
 			'data' => [
-				'lead_source' => $formattedSources
+				'source_website' => $formattedSources
 			]
 		]);
 	}
@@ -658,7 +670,7 @@ class LeadController extends BaseController
 			'visit_date' => 'nullable|date',
 
 			'notes' => 'nullable|string',
-			'lead_source' => ['sometimes', 'nullable', 'string', app(LeadEnumOptions::class)->rule('lead_source')],
+			'source_website' => ['sometimes', 'nullable', 'string', app(LeadEnumOptions::class)->rule('source_website')],
 		]); 
 
 		//Validation fail
@@ -1204,9 +1216,8 @@ class LeadController extends BaseController
 				->whereNull('follow_up_date')
 				->count();
 
-			// Stale leads (>7 days)
-			$staleLeads = (clone $activeLeadsQuery)
-				->where('created_at', '<', Carbon::now()->subDays(7))
+			$staleLeads = (clone $baseQuery)
+				->forFollowUpMonitor('stale', Carbon::now())
 				->count();
 
 			$atRiskLeads =  $noFollowup;

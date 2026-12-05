@@ -22,12 +22,6 @@ use Maatwebsite\Excel\Facades\Excel;
 
 class LeadController extends Controller
 {
-	private const MANUAL_LEAD_SOURCES = [
-		'Facebook' => 'facebook.com',
-		'Whitehat Realty' => 'whitehat.realty',
-		'360PropGuide' => '360propguide.com',
-	];
-
 	private const EDITABLE_LEAD_FIELDS = [
 		'name',
 		'phone',
@@ -45,7 +39,6 @@ class LeadController extends Controller
 		'sub_response_id',
 		'project_id',
 		'deactivate_reason',
-		'lead_source',
 		'inventory',
 		'budget_min',
 		'budget_max',
@@ -69,11 +62,11 @@ class LeadController extends Controller
     private const FORM_LEAD_FIELDS = [
         'name', 'phone', 'email', 'message', 'status', 'type', 'source_website',
         'source_page_name', 'assigned_to', 'project_id', 'visit_status', 'visit_date',
-        'follow_up_date', 'lead_source', 'inventory', 'budget_min', 'budget_max', 'notes', 'deactivate_reason',
+        'follow_up_date', 'inventory', 'budget_min', 'budget_max', 'notes', 'deactivate_reason',
     ];
 
     private const READ_ONLY_LEAD_FIELDS = [
-        'name', 'phone', 'email', 'message', 'external_id', 'source_website', 'project_id',
+        'name', 'phone', 'email', 'message', 'external_id', 'project_id',
         'source_page_id', 'source_page_name', 'meta_app_name', 'source_form_id', 'source_form_name',
         'campaign_id', 'campaign_name', 'adset_id', 'adset_name', 'ad_id', 'ad_name', 'source_submitted_at',
     ];
@@ -153,7 +146,6 @@ public function index(Request $request, LeadEnumOptions $enums)
             : [],
         'selectedView' => $view,
         'pageTitle' => $titles[$view],
-        'manualLeadSources' => self::MANUAL_LEAD_SOURCES,
         'leadOptions' => $leadOptions,
         'filterUsers' => User::query()->when(!$request->user()->hasRole('super-admin', 'web') && !$request->user()->canViewAllLeads(), fn ($q) => $q->whereKey($request->user()->id))->orderBy('name')->get(['id', 'name']),
         'leadFilterColumns' => Schema::getColumnListing('leads'),
@@ -325,7 +317,6 @@ public function index(Request $request, LeadEnumOptions $enums)
 			'email' => 'email',
 			'message' => 'message',
 			'source_website' => 'source_website',
-			'source_display' => 'lead_source',
 			'source_page_name' => 'source_page_name',
 			'meta_app_name' => 'meta_app_name',
 			'status' => 'status',
@@ -437,7 +428,7 @@ public function index(Request $request, LeadEnumOptions $enums)
                         $empty->whereNull('leads.'.$field);
                         if (!in_array($field, ['assigned_to', 'project_id', 'visit_date'], true)) $empty->orWhere('leads.'.$field, '');
                     });
-                } elseif ($field === 'lead_source') {
+                } elseif ($field === 'source_website') {
                     $query->forLeadSource($value);
                 } elseif ($field === 'visit_date') {
                     validator(['visit_date' => $value], ['visit_date' => 'date_format:Y-m-d'])->validate();
@@ -459,7 +450,7 @@ public function index(Request $request, LeadEnumOptions $enums)
                 } elseif (in_array($field, ['budget_min', 'budget_max'], true) && isset($available[$field])) {
                     validator([$field => $value], [$field => 'numeric|min:0'])->validate();
                     $query->where('leads.'.$field, $field === 'budget_min' ? '>=' : '<=', $value);
-                } elseif (in_array($field, ['status', 'type', 'visit_status', 'lead_source', 'inventory', 'deactivate_reason', 'source_website'], true) && isset($available[$field])) {
+                } elseif (in_array($field, ['status', 'type', 'visit_status', 'inventory', 'deactivate_reason', 'source_website'], true) && isset($available[$field])) {
                     $query->where('leads.'.$field, $value);
                 } elseif (in_array($field, self::FORM_LEAD_FIELDS, true) && isset($available[$field])) {
                     $query->where('leads.'.$field, 'like', '%'.$value.'%');
@@ -508,8 +499,6 @@ public function index(Request $request, LeadEnumOptions $enums)
 
 			} elseif ($columnName === 'project') {
                 $query->orderBy(Project::select('name')->whereColumn('projects.id', 'leads.project_id')->limit(1), $columnSortOrder);
-            } elseif ($columnName === 'source_display') {
-                $query->orderByRaw("COALESCE(NULLIF(leads.lead_source, ''), leads.source_website) ".$columnSortOrder);
             } else {
 
 				$query->orderBy(
@@ -589,7 +578,6 @@ public function index(Request $request, LeadEnumOptions $enums)
 				'email' => e($row->email),
 				'message' => e(\Str::limit($row->message, 50)),
 				'source_website' => e($row->source_website ?? '-'),
-				'source_display' => e($row->lead_source ?: ($row->source_website ?? '-')),
 				'source_page_name' => $row->pageName,
 				'meta_app_name' => e($row->meta_app_name ?? '-'),
                 'project' => e($row->project?->name ?? '-'),
@@ -830,15 +818,6 @@ public function index(Request $request, LeadEnumOptions $enums)
 				'external_id' => 'nullable|integer',
 				'status' => 'nullable|string|max:255',
 				'type' => 'nullable|string|max:255',
-				'source_website' => [
-					'required',
-					'string',
-					'max:255',
-					Rule::in(array_unique([
-						...array_values(self::MANUAL_LEAD_SOURCES),
-						(string) $lead->source_website,
-					])),
-				],
 				'assigned_to' => $request->user()->hasRole('super-admin', 'web')
 					? 'nullable|integer|exists:users,id'
 					: 'nullable',
@@ -849,7 +828,6 @@ public function index(Request $request, LeadEnumOptions $enums)
 				'sub_response_id' => 'nullable|integer|exists:sub_responses,id',
 				'project_id' => 'nullable|integer|exists:projects,id',
 				'deactivate_reason' => 'nullable|string|max:255',
-				'lead_source' => 'nullable|string|max:255',
 				'inventory' => 'nullable|string|max:255',
 				'budget_min' => 'nullable|numeric|min:0',
 				'budget_max' => 'nullable|numeric|min:0|gte:budget_min',
@@ -870,7 +848,7 @@ public function index(Request $request, LeadEnumOptions $enums)
 				'source_submitted_at' => 'nullable|date',
 			];
 			$fieldRules = array_diff_key($fieldRules, array_flip(self::READ_ONLY_LEAD_FIELDS));
-            foreach (['status', 'type', 'visit_status', 'lead_source', 'inventory'] as $field) {
+            foreach (['status', 'type', 'visit_status', 'source_website', 'inventory'] as $field) {
                 $fieldRules[$field] = ['nullable', 'string', Rule::in([...$enums->values($field), $lead->getRawOriginal($field)])];
             }
             $isDeactive = ($request->input('status') ?? $lead->status) === 'deactive';
@@ -969,7 +947,7 @@ public function index(Request $request, LeadEnumOptions $enums)
 				'email'          => 'nullable|email|max:255',
 				'message'        => 'nullable|string',
                 'source_page_name' => 'nullable|string|max:255',
-				'source_website' => ['required_without:lead_source', 'nullable', 'string', 'max:255', Rule::in(array_values(self::MANUAL_LEAD_SOURCES))],
+				'source_website' => ['required', 'string', $enums->rule('source_website')],
 				'status' => ['nullable', 'string', $enums->rule('status')],
 				'type' => ['nullable', 'string', $enums->rule('type')],
 				'assigned_to' => $request->user()->hasRole('super-admin', 'web')
@@ -980,7 +958,6 @@ public function index(Request $request, LeadEnumOptions $enums)
                 'deactivate_reason' => ['required_if:status,deactive', 'nullable', 'string', $enums->rule('deactivate_reason')],
                 'visit_status' => ['nullable', 'string', $enums->rule('visit_status')],
                 'visit_date' => 'nullable|date',
-                'lead_source' => ['nullable', 'string', $enums->rule('lead_source')],
                 'inventory' => ['nullable', 'string', $enums->rule('inventory')],
                 'project_id' => 'nullable|integer|exists:projects,id',
                 'budget_min' => 'nullable|numeric|min:0',
@@ -1001,7 +978,7 @@ public function index(Request $request, LeadEnumOptions $enums)
 			$lead->email = $validated['email'] ?? null;
 			$lead->message = $validated['message'] ?? null;
             $lead->source_page_name = $validated['source_page_name'] ?? null;
-			$lead->source_website = $validated['source_website'] ?? 'Manual';
+			$lead->source_website = $validated['source_website'];
 			$lead->status = $validated['status'] ?? 'active';
             $lead->deactivate_reason = $lead->status === 'deactive' ? ($validated['deactivate_reason'] ?? null) : null;
 			// $lead->type = $validated['type'] ?? 'hot';
@@ -1014,7 +991,7 @@ $lead->type = !empty($validated['type']) ? $validated['type'] : 'cold';
 			$lead->notes = $validated['notes'] ?? null;
 
             $lead->project_id = $validated['project_id'] ?? null;
-            $lead->fill(collect($validated)->only(['visit_status', 'visit_date', 'lead_source', 'inventory', 'budget_min', 'budget_max'])->all());
+            $lead->fill(collect($validated)->only(['visit_status', 'visit_date', 'inventory', 'budget_min', 'budget_max'])->all());
             $lead->save();
 
 			// Send assignment notification.
@@ -1054,8 +1031,7 @@ $lead->type = !empty($validated['type']) ? $validated['type'] : 'cold';
 	{
 		$validated = $request->validate([
 			'file' => 'required|file|mimes:csv,txt,xlsx|max:10240',
-			'source_website' => ['nullable', 'string', Rule::in(array_values(self::MANUAL_LEAD_SOURCES))],
-			'lead_source' => ['nullable', 'string', $enums->rule('lead_source')],
+			'source_website' => ['nullable', 'string', $enums->rule('source_website')],
 		]);
 
 		try {
@@ -1064,7 +1040,6 @@ $lead->type = !empty($validated['type']) ? $validated['type'] : 'cold';
 			$import = new AdminLeadsImport(
 				$enums,
 				$sourceWebsite,
-				$validated['lead_source'] ?? null,
 				strtolower($file->getClientOriginalExtension()) === 'xlsx',
 				$this->importAssignees($request->user()),
 			);

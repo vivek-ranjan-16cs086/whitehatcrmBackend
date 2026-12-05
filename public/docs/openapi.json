@@ -1063,7 +1063,7 @@
                     "type": "string",
                     "nullable": true
                   },
-                  "lead_source": {
+                  "source_website": {
                     "type": "string",
                     "nullable": true
                   }
@@ -1498,7 +1498,7 @@
             }
           },
           {
-            "name": "lead_source",
+            "name": "source_website",
             "in": "query",
             "schema": {
               "type": "string",
@@ -1884,7 +1884,7 @@
                     "data": {
                       "type": "object",
                       "properties": {
-                        "lead_source": {
+                        "source_website": {
                           "type": "array",
                           "items": {
                             "type": "object",
@@ -1959,7 +1959,7 @@
             }
           },
           {
-            "name": "lead_source",
+            "name": "source_website",
             "in": "query",
             "schema": {
               "type": "string",
@@ -2207,7 +2207,7 @@
                     "type": "string",
                     "nullable": true
                   },
-                  "lead_source": {
+                  "source_website": {
                     "type": "string",
                     "nullable": true
                   },
@@ -4990,7 +4990,7 @@
             "type": "string",
             "nullable": true
           },
-          "lead_source": {
+          "source_website": {
             "type": "string",
             "nullable": true
           },

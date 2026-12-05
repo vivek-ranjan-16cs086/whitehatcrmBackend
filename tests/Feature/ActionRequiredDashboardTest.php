@@ -132,6 +132,7 @@ class ActionRequiredDashboardTest extends TestCase
         $admin->assignRole(Role::create(['name' => 'super-admin', 'guard_name' => 'web']));
 
         $past = Lead::create(['name' => 'Past today', 'status' => 'follow_up', 'follow_up_date' => now()->subHour()]);
+        $past->forceFill(['created_at' => now()->subDays(8)])->save();
         $expired = Lead::create(['name' => 'Expired follow-up', 'status' => 'follow_up_expired', 'follow_up_date' => now()->subDay()]);
         $stale = Lead::create(['name' => 'Exactly seven days old', 'status' => 'active']);
         $stale->forceFill(['created_at' => now()->subDays(7)])->save();

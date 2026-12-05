@@ -26,12 +26,12 @@ test('header filters combine, synchronize scrolling copies, clear individually, 
         window.setLeadView = view => { window.currentLeadView = view; $('#leads-table').DataTable().ajax.reload(); };
     });
     await page.addScriptTag({content: script + '\n' + reset});
-    const source = page.locator('.dataTables_scrollHead [data-lead-column-filter="lead_source"]');
+    const source = page.locator('.dataTables_scrollHead [data-lead-column-filter="source_website"]');
     const owner = page.locator('.dataTables_scrollHead [data-lead-column-filter="assigned_to"]');
     await source.selectOption('choice');
     await owner.selectOption('choice');
-    expect(await page.evaluate(() => window.requests.at(-1))).toEqual({lead_source: 'choice', assigned_to: 'choice'});
-    await expect(page.locator('#leads-table [data-lead-column-filter="lead_source"]')).toHaveValue('choice');
+    expect(await page.evaluate(() => window.requests.at(-1))).toEqual({source_website: 'choice', assigned_to: 'choice'});
+    await expect(page.locator('#leads-table [data-lead-column-filter="source_website"]')).toHaveValue('choice');
     await source.selectOption('');
     expect(await page.evaluate(() => window.requests.at(-1))).toEqual({assigned_to: 'choice'});
     await page.evaluate(() => { window.pendingAttention = 'overdue'; });

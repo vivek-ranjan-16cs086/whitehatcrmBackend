@@ -28,7 +28,8 @@ class DashboardChartTest extends TestCase
         $other->forceFill(['created_at' => '2026-10-15 12:00:00'])->save();
         $this->actingAs($user)->get(route('dashboard', ['chart_start' => '2026-10-01', 'chart_end' => '2026-10-31']))
             ->assertOk()->assertViewHas('chartRows', fn ($rows) => $rows->sum('total') === 1)
-            ->assertSee('Reset zoom');
+            ->assertSee('Reset zoom')
+            ->assertDontSee('id="crmChatRealtimeScript"', false);
     }
 
     public function test_chart_rejects_reversed_and_excessive_date_ranges(): void

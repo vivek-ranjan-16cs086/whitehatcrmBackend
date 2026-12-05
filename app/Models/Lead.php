@@ -35,7 +35,7 @@ class Lead extends Model
 
         return $query->where(fn (Builder $match) => $match
             ->whereRaw('LOWER(leads.source_website) = ?', [$website])
-            ->orWhereRaw('LOWER(leads.lead_source) = ?', [$source]));
+            ->orWhereRaw('LOWER(leads.source_website) = ?', [$source]));
     }
 
     protected $fillable = [
@@ -70,7 +70,6 @@ class Lead extends Model
 
         'sub_response_id',
 
-        'lead_source',
 
         /*
         |--------------------------------------------------------------------------
@@ -163,10 +162,11 @@ class Lead extends Model
 
     public function scopeForFollowUpMonitor(Builder $query, string $filter, CarbonInterface $now): Builder
     {
-        $statuses = ['new', 'active', 'follow_up'];
-        if ($filter === 'overdue') {
-            $statuses[] = 'follow_up_expired';
-        }
+        $statuses = match ($filter) {
+            'stale' => ['active'],
+            'overdue' => ['new', 'active', 'follow_up', 'follow_up_expired'],
+            default => ['new', 'active', 'follow_up'],
+        };
 
         $query->whereIn('leads.status', $statuses);
 
