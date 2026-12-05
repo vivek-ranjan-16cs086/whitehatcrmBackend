@@ -310,17 +310,15 @@ class AdminManualLeadSourceTest extends TestCase
         $this->assertDatabaseMissing('leads', ['name' => 'Invalid lead']);
     }
 
-    public function test_import_skips_and_notifies_super_admins_about_each_duplicate(): void
+    public function test_import_skips_duplicates_and_sends_one_summary_to_super_admins(): void
     {
         $notifications = $this->mock(NotificationService::class);
-        foreach (['Existing lead' => '1234567890', 'New lead' => '0987654321'] as $name => $phone) {
-            $notifications->shouldReceive('sendToRole')->once()->withArgs(
-                fn ($role, $payload) => $role === 'super-admin'
-                    && $payload['type'] === 'DUPLICATE_LEAD'
-                    && $payload['data']['leadName'] === $name
-                    && $payload['data']['phone'] === $phone,
-            );
-        }
+        $notifications->shouldReceive('sendToRole')->once()->withArgs(
+            fn ($role, $payload) => $role === 'super-admin'
+                && $payload['type'] === 'DUPLICATE_LEAD'
+                && $payload['data']['added'] === '2'
+                && $payload['data']['skipped_duplicates'] === '2',
+        );
         $user = $this->userWithCreateLeadPermission();
         $existingLead = \App\Models\Lead::create([
             'name' => 'Existing lead',

@@ -200,7 +200,7 @@
 								<input type="file" id="import_file" name="file" class="form-control" accept=".xlsx,.csv" required>
 								<div class="form-text">
 									Maximum size: 10 MB. Add <code>source_page_name</code> to include the Facebook page or form name.
-									Rows with duplicate phone numbers are skipped and reported to super admins.
+									Rows with duplicate phone numbers are skipped. Super admins receive one summary per upload with duplicates.
 								</div>
 							</div>
 							<details class="mb-3">
@@ -1144,7 +1144,11 @@ $(document).on('change', '#leadPageLength', function () {
 					for (const entry of entries) {
 						const item = $('<li>').text(`Row ${entry.row} — ${entry.message}`);
 						if (entry.lead_url) {
-							item.append(' ', $('<a>').attr('href', entry.lead_url).text('Go to lead'));
+							item.append(' ', $('<a>').attr({
+								href: entry.lead_url,
+								target: '_blank',
+								rel: 'noopener',
+							}).text('Go to lead (opens in a new tab)'));
 						}
 						list.append(item);
 					}

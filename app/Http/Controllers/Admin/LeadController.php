@@ -1077,15 +1077,18 @@ $lead->type = !empty($validated['type']) ? $validated['type'] : 'cold';
 					'message' => "A lead with phone number {$duplicateLead->phone} already exists.",
 					'lead_url' => route('lead-management.index', ['open_lead' => $duplicateLead->id]),
 				];
+			}
+
+			$skippedDuplicates = count($warnings);
+			if ($skippedDuplicates > 0) {
 				try {
 					$notificationService->sendToRole('super-admin', [
-						'title' => 'Duplicate Lead Detected From ' . ucfirst(pathinfo($sourceWebsite, PATHINFO_FILENAME)),
-						'message' => "Lead '{$duplicateLead->name}' already exists in the system. Please review and reassign if required.",
+						'title' => 'Duplicate leads skipped during import',
+						'message' => "The {$sourceWebsite} import added {$import->addedCount} and skipped {$skippedDuplicates} duplicate lead rows.",
 						'type' => 'DUPLICATE_LEAD',
 						'data' => [
-							'leadId' => (string) $duplicateLead->id,
-							'leadName' => (string) $duplicateLead->name,
-							'phone' => (string) $duplicateLead->phone,
+							'added' => (string) $import->addedCount,
+							'skipped_duplicates' => (string) $skippedDuplicates,
 						],
 					]);
 				} catch (\Throwable $e) {
@@ -1102,7 +1105,7 @@ $lead->type = !empty($validated['type']) ? $validated['type'] : 'cold';
 				'status' => true,
 				'message' => 'File processed successfully.',
 				'added' => $import->addedCount,
-				'skipped_duplicates' => count($warnings),
+				'skipped_duplicates' => $skippedDuplicates,
 				'error_count' => count($errors),
 				'errors' => $errors,
 				'warnings' => $warnings,
