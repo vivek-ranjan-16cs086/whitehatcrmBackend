@@ -50,6 +50,7 @@ class LeadResource extends JsonResource
 					});
 			}),
 			'source_website' => $this->source_website,
+			'lead_source' => $this->source_website,
 			'budget' => $this->formatBudget($this->budget_min) . ' - ' . $this->formatBudget($this->budget_max),
 			'inventory' => $this->inventory,
 			'type' => $this->type,

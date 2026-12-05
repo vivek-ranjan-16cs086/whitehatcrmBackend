@@ -91,6 +91,11 @@ class LeadOptionsDatabaseTest extends TestCase
         $this->getJson('/api/v1/status-list')
             ->assertOk()
             ->assertJsonPath('data.status', $response->json('data.status.options'));
+
+        $response->assertJsonPath('data.lead_source', $response->json('data.source_website'));
+        $this->getJson('/api/v1/lead-source')->assertOk()
+            ->assertJsonPath('data.lead_source', $response->json('data.source_website.options'))
+            ->assertJsonPath('data.source_website', $response->json('data.source_website.options'));
     }
 
     public function test_status_list_can_return_only_follow_up_statuses(): void

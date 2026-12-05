@@ -39,6 +39,7 @@ class LeadController extends BaseController
 	//get leads 
     public function getLeads(Request $request): JsonResponse
 	{
+		$this->acceptLegacyLeadSource($request);
 		$request->validate([
 			'source_website' => 'nullable|string|max:255',
 			'visit_status' => 'nullable|string|max:255',
@@ -328,6 +329,7 @@ class LeadController extends BaseController
 	//for update status
     public function updateLeadStatus(Request $request, $id, NotificationService $notificationService)
 	{
+		$this->acceptLegacyLeadSource($request);
 			   
 			try {
 				return DB::transaction(function () use ($request, $id) {
@@ -551,6 +553,8 @@ class LeadController extends BaseController
 			];
 		}
 
+		$data['lead_source'] = $data['source_website'];
+
 		return response()->json(['success' => true, 'data' => $data]);
 	}
 
@@ -581,6 +585,13 @@ class LeadController extends BaseController
 		));
 	}
 	
+	private function acceptLegacyLeadSource(Request $request): void
+	{
+		if (!$request->has('source_website') && $request->has('lead_source')) {
+			$request->merge(['source_website' => $request->input('lead_source')]);
+		}
+	}
+
 	public function getLeadSourceList()
 	{
 		$formattedSources = app(LeadEnumOptions::class)->options('source_website');
@@ -588,7 +599,8 @@ class LeadController extends BaseController
 		return response()->json([
 			'success' => true,
 			'data' => [
-				'source_website' => $formattedSources
+				'source_website' => $formattedSources,
+				'lead_source' => $formattedSources,
 			]
 		]);
 	}
@@ -652,6 +664,7 @@ class LeadController extends BaseController
 
 	public function createNewLead(Request $request)
 	{
+		$this->acceptLegacyLeadSource($request);
 		$user = $request->user('api');
 		$canChooseAssignee = $user->hasRole('super-admin', 'web');
 		$validator = Validator::make($request->all(), [

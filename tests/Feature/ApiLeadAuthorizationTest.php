@@ -91,6 +91,10 @@ class ApiLeadAuthorizationTest extends TestCase
                 ->assertOk()->assertJsonPath('data.total_leads', 3);
             $this->getJson($route.'?source_website=Unknown')
                 ->assertOk()->assertJsonPath('data.total_leads', 0)->assertJsonCount(0, 'data.leads');
+            $this->getJson($route.'?lead_source=Facebook&visit_status=scheduled')
+                ->assertOk()->assertJsonPath('data.total_leads', 1)
+                ->assertJsonPath('data.leads.0.lead_source', 'Facebook')
+                ->assertJsonPath('data.leads.0.source_website', 'Facebook');
         }
     }
 
