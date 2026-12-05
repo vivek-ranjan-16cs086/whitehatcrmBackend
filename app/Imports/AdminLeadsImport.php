@@ -67,14 +67,17 @@ class AdminLeadsImport extends DefaultValueBinder implements SkipsEmptyRows, ToC
             $enumRules[$field] = ['nullable', 'string', Rule::in($values)];
             $enumValues[$field] = array_combine($values, $values) + array_column($options, 'value', 'label');
         }
-        $enumRules['deactivate_reason'][] = 'required_if:status,deactive';
         $assigneeIds = array_flip($this->assignees);
+        $headings = array_flip(self::HEADINGS);
 
         foreach ($rows as $index => $row) {
-            $data = $row->toArray();
+            $data = array_filter(
+                array_intersect_key($row->toArray(), $headings),
+                fn ($value) => trim((string) $value) !== '',
+            );
             $rowNumber = $index + 2;
 
-            if (collect($data)->every(fn ($value) => $value === null || trim((string) $value) === '')) {
+            if ($data === []) {
                 continue;
             }
 
@@ -87,8 +90,10 @@ class AdminLeadsImport extends DefaultValueBinder implements SkipsEmptyRows, ToC
                 }
             }
 
-            $followUpDate = $data['follow_up_date'] ?? null;
-            if ($this->excelDates && is_numeric($followUpDate) && $followUpDate >= 1 && $followUpDate <= 2958465) {
+            $followUpDate = trim((string) ($data['follow_up_date'] ?? ''));
+            if ($followUpDate === '') {
+                $data['follow_up_date'] = null;
+            } elseif ($this->excelDates && is_numeric($followUpDate) && $followUpDate >= 1 && $followUpDate <= 2958465) {
                 $data['follow_up_date'] = Date::excelToDateTimeObject((float) $followUpDate)->format('Y-m-d H:i:s');
             }
 
@@ -96,7 +101,7 @@ class AdminLeadsImport extends DefaultValueBinder implements SkipsEmptyRows, ToC
             $data['assigned_to'] = $assignee === '' ? null : ($assigneeIds[$assignee] ?? $assignee);
 
             $validator = Validator::make($data, [
-                'name' => 'required|string|max:255',
+                'name' => 'nullable|string|max:255',
                 'phone' => 'nullable|string|max:20',
                 'email' => 'nullable|email|max:255',
                 'message' => 'nullable|string',
@@ -122,6 +127,7 @@ class AdminLeadsImport extends DefaultValueBinder implements SkipsEmptyRows, ToC
                 ]);
             }
 
+            $leadData['name'] ??= 'Unnamed lead';
             $leadData['phone'] = $phone !== '' ? $phone : null;
             $leadData['source_website'] = $this->sourceWebsite;
             $leadData['lead_source'] ??= $this->leadSource;
@@ -130,7 +136,7 @@ class AdminLeadsImport extends DefaultValueBinder implements SkipsEmptyRows, ToC
 
             $lead = new Lead($leadData);
             $lead->notes = $leadData['notes'] ?? null;
-            $lead->deactivate_reason = $lead->status === 'deactive' ? $leadData['deactivate_reason'] : null;
+            $lead->deactivate_reason = $leadData['deactivate_reason'] ?? null;
             $lead->save();
         }
     }

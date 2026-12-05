@@ -191,6 +191,8 @@ class AdminManualLeadSourceTest extends TestCase
             'leads.csv',
             "name,phone,email,message,status,type,follow_up_date,notes\n"
                 ."Imported lead,0123456789,lead@example.com,Interested,active,warm,2026-11-15,Call tomorrow\n"
+                ."No follow-up,0123456790,,,active,cold,,\n"
+                ."Whitespace follow-up,0123456791,,,active,cold,\"   \",\n"
         );
 
         $this->actingAs($user)
@@ -210,6 +212,34 @@ class AdminManualLeadSourceTest extends TestCase
             'follow_up_date' => '2026-11-15 00:00:00',
             'notes' => 'Call tomorrow',
         ]);
+        $this->assertDatabaseHas('leads', ['phone' => '0123456790', 'follow_up_date' => null]);
+        $this->assertDatabaseHas('leads', ['phone' => '0123456791', 'follow_up_date' => null]);
+    }
+
+    public function test_import_accepts_partial_rows_and_skips_rows_without_lead_data(): void
+    {
+        $this->mock(NotificationService::class);
+        $user = $this->userWithCreateLeadPermission();
+        $csv = UploadedFile::fake()->createWithContent(
+            'leads.csv',
+            "phone,status,notes,extra\n"
+                ."0123456792,,,\n"
+                .",deactive,,\n"
+                .",,Call next week,\n"
+                .",,,\n"
+                .",,\"   \",\n"
+                .",,,Ignore this column\n"
+        );
+
+        $this->actingAs($user)
+            ->post(route('lead-managment.import'), ['file' => $csv])
+            ->assertOk()
+            ->assertJsonPath('status', true);
+
+        $this->assertDatabaseCount('leads', 3);
+        $this->assertDatabaseHas('leads', ['name' => 'Unnamed lead', 'phone' => '0123456792']);
+        $this->assertDatabaseHas('leads', ['status' => 'deactive', 'deactivate_reason' => null]);
+        $this->assertDatabaseHas('leads', ['notes' => 'Call next week']);
     }
 
     public function test_import_can_save_the_source_page_name(): void
