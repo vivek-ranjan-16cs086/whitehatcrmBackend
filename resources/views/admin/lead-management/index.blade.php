@@ -200,7 +200,7 @@
 								<input type="file" id="import_file" name="file" class="form-control" accept=".xlsx,.csv" required>
 								<div class="form-text">
 									Maximum size: 10 MB. Add <code>source_page_name</code> to include the Facebook page or form name.
-									Existing phone numbers are rejected as duplicates.
+									Rows with the same phone number are imported as separate leads.
 								</div>
 							</div>
 							<details class="mb-3">

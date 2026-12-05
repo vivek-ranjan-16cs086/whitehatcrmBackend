@@ -121,12 +121,6 @@ class AdminLeadsImport extends DefaultValueBinder implements SkipsEmptyRows, ToC
             $leadData = $validator->validated();
             $phone = trim((string) ($leadData['phone'] ?? ''));
 
-            if ($phone !== '' && Lead::where('phone', $phone)->exists()) {
-                throw ValidationException::withMessages([
-                    'file' => "Row {$rowNumber}: a lead with this phone number already exists.",
-                ]);
-            }
-
             $leadData['name'] ??= 'Unnamed lead';
             $leadData['phone'] = $phone !== '' ? $phone : null;
             $leadData['source_website'] = $this->sourceWebsite;

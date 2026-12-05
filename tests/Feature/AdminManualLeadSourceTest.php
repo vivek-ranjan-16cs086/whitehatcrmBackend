@@ -304,7 +304,7 @@ class AdminManualLeadSourceTest extends TestCase
         $this->assertDatabaseMissing('leads', ['name' => 'Valid lead']);
     }
 
-    public function test_duplicate_phone_rejects_the_import_without_partially_inserting_rows(): void
+    public function test_import_creates_separate_leads_for_duplicate_phone_numbers(): void
     {
         $this->mock(NotificationService::class);
         $user = $this->userWithCreateLeadPermission();
@@ -314,7 +314,8 @@ class AdminManualLeadSourceTest extends TestCase
         ]);
         $csv = UploadedFile::fake()->createWithContent(
             'leads.csv',
-            "name,phone\nNew lead,0987654321\nDuplicate lead,1234567890\n"
+            "name,phone\nNew lead,0987654321\nDuplicate existing lead,1234567890\n"
+                ."Duplicate uploaded lead,0987654321\nAnother new lead,0987654322\n"
         );
 
         $this->actingAs($user)
@@ -322,10 +323,15 @@ class AdminManualLeadSourceTest extends TestCase
                 'source_website' => 'whitehat.realty',
                 'file' => $csv,
             ])
-            ->assertUnprocessable()
-            ->assertJsonPath('status', false);
+            ->assertOk()
+            ->assertJsonPath('status', true);
 
-        $this->assertDatabaseMissing('leads', ['name' => 'New lead']);
+        $this->assertDatabaseCount('leads', 5);
+        $this->assertDatabaseHas('leads', ['name' => 'Existing lead', 'phone' => '1234567890']);
+        $this->assertDatabaseHas('leads', ['name' => 'Duplicate existing lead', 'phone' => '1234567890']);
+        $this->assertDatabaseHas('leads', ['name' => 'New lead', 'phone' => '0987654321']);
+        $this->assertDatabaseHas('leads', ['name' => 'Duplicate uploaded lead', 'phone' => '0987654321']);
+        $this->assertDatabaseHas('leads', ['name' => 'Another new lead', 'phone' => '0987654322']);
     }
 
     public function test_csv_template_has_the_import_headers(): void

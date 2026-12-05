@@ -1059,19 +1059,15 @@ $lead->type = !empty($validated['type']) ? $validated['type'] : 'cold';
 		]);
 
 		try {
-			DB::transaction(function () use ($request, $validated, $enums): void {
-                $file = $request->file('file');
-				Excel::import(
-                    new AdminLeadsImport(
-                        $enums,
-                        $validated['source_website'] ?? 'Manual',
-                        $validated['lead_source'] ?? null,
-                        strtolower($file->getClientOriginalExtension()) === 'xlsx',
-                        $this->importAssignees($request->user()),
-                    ),
-                    $file
-				);
-			});
+			$file = $request->file('file');
+			$import = new AdminLeadsImport(
+				$enums,
+				$validated['source_website'] ?? 'Manual',
+				$validated['lead_source'] ?? null,
+				strtolower($file->getClientOriginalExtension()) === 'xlsx',
+				$this->importAssignees($request->user()),
+			);
+			DB::transaction(fn () => Excel::import($import, $file));
 
 			return response()->json([
 				'status' => true,
