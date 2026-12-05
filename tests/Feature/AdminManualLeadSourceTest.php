@@ -304,9 +304,17 @@ class AdminManualLeadSourceTest extends TestCase
         $this->assertDatabaseMissing('leads', ['name' => 'Valid lead']);
     }
 
-    public function test_import_creates_separate_leads_for_duplicate_phone_numbers(): void
+    public function test_import_skips_and_notifies_super_admins_about_each_duplicate(): void
     {
-        $this->mock(NotificationService::class);
+        $notifications = $this->mock(NotificationService::class);
+        foreach (['Existing lead' => '1234567890', 'New lead' => '0987654321'] as $name => $phone) {
+            $notifications->shouldReceive('sendToRole')->once()->withArgs(
+                fn ($role, $payload) => $role === 'super-admin'
+                    && $payload['type'] === 'DUPLICATE_LEAD'
+                    && $payload['data']['leadName'] === $name
+                    && $payload['data']['phone'] === $phone,
+            );
+        }
         $user = $this->userWithCreateLeadPermission();
         \App\Models\Lead::create([
             'name' => 'Existing lead',
@@ -324,13 +332,13 @@ class AdminManualLeadSourceTest extends TestCase
                 'file' => $csv,
             ])
             ->assertOk()
-            ->assertJsonPath('status', true);
+            ->assertJsonPath('status', true)
+            ->assertJsonPath('skipped_duplicates', 2)
+            ->assertJsonPath('message', 'Skipped 2 duplicate leads.');
 
-        $this->assertDatabaseCount('leads', 5);
+        $this->assertDatabaseCount('leads', 3);
         $this->assertDatabaseHas('leads', ['name' => 'Existing lead', 'phone' => '1234567890']);
-        $this->assertDatabaseHas('leads', ['name' => 'Duplicate existing lead', 'phone' => '1234567890']);
         $this->assertDatabaseHas('leads', ['name' => 'New lead', 'phone' => '0987654321']);
-        $this->assertDatabaseHas('leads', ['name' => 'Duplicate uploaded lead', 'phone' => '0987654321']);
         $this->assertDatabaseHas('leads', ['name' => 'Another new lead', 'phone' => '0987654322']);
     }
 

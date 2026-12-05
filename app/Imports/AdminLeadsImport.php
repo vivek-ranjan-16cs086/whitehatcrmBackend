@@ -20,6 +20,9 @@ use PhpOffice\PhpSpreadsheet\Shared\Date;
 
 class AdminLeadsImport extends DefaultValueBinder implements SkipsEmptyRows, ToCollection, WithCustomValueBinder, WithHeadingRow, WithMultipleSheets
 {
+    /** @var list<Lead> */
+    public array $duplicateLeads = [];
+
     public const HEADINGS = [
         'name',
         'phone',
@@ -81,6 +84,16 @@ class AdminLeadsImport extends DefaultValueBinder implements SkipsEmptyRows, ToC
                 continue;
             }
 
+            $phone = trim((string) ($data['phone'] ?? ''));
+            if ($phone !== '') {
+                $duplicate = Lead::where('phone', $phone)->first();
+                if ($duplicate) {
+                    $this->duplicateLeads[] = $duplicate;
+
+                    continue;
+                }
+            }
+
             foreach ($enumValues as $field => $acceptedValues) {
                 $value = trim((string) ($data[$field] ?? ''));
                 if ($value === '') {
@@ -119,8 +132,6 @@ class AdminLeadsImport extends DefaultValueBinder implements SkipsEmptyRows, ToC
             }
 
             $leadData = $validator->validated();
-            $phone = trim((string) ($leadData['phone'] ?? ''));
-
             $leadData['name'] ??= 'Unnamed lead';
             $leadData['phone'] = $phone !== '' ? $phone : null;
             $leadData['source_website'] = $this->sourceWebsite;

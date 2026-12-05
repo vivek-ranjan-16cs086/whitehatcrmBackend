@@ -1050,7 +1050,7 @@ $lead->type = !empty($validated['type']) ? $validated['type'] : 'cold';
 		}
 	}
 
-	public function import(Request $request, LeadEnumOptions $enums)
+	public function import(Request $request, LeadEnumOptions $enums, NotificationService $notificationService)
 	{
 		$validated = $request->validate([
 			'file' => 'required|file|mimes:csv,txt,xlsx|max:10240',
@@ -1060,18 +1060,40 @@ $lead->type = !empty($validated['type']) ? $validated['type'] : 'cold';
 
 		try {
 			$file = $request->file('file');
+			$sourceWebsite = $validated['source_website'] ?? 'Manual';
 			$import = new AdminLeadsImport(
 				$enums,
-				$validated['source_website'] ?? 'Manual',
+				$sourceWebsite,
 				$validated['lead_source'] ?? null,
 				strtolower($file->getClientOriginalExtension()) === 'xlsx',
 				$this->importAssignees($request->user()),
 			);
 			DB::transaction(fn () => Excel::import($import, $file));
 
+			foreach ($import->duplicateLeads as $duplicateLead) {
+				try {
+					$notificationService->sendToRole('super-admin', [
+						'title' => 'Duplicate Lead Detected From ' . ucfirst(pathinfo($sourceWebsite, PATHINFO_FILENAME)),
+						'message' => "Lead '{$duplicateLead->name}' already exists in the system. Please review and reassign if required.",
+						'type' => 'DUPLICATE_LEAD',
+						'data' => [
+							'leadId' => (string) $duplicateLead->id,
+							'leadName' => (string) $duplicateLead->name,
+							'phone' => (string) $duplicateLead->phone,
+						],
+					]);
+				} catch (\Throwable $e) {
+					report($e);
+				}
+			}
+
+			$skippedDuplicates = count($import->duplicateLeads);
 			return response()->json([
 				'status' => true,
-				'message' => 'Leads imported successfully.',
+				'message' => $skippedDuplicates > 0
+					? trans_choice('Skipped :count duplicate lead.|Skipped :count duplicate leads.', $skippedDuplicates)
+					: 'Leads imported successfully.',
+				'skipped_duplicates' => $skippedDuplicates,
 			]);
 		} catch (ValidationException $e) {
 			return response()->json([
