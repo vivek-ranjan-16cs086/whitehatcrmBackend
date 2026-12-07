@@ -84,6 +84,7 @@ Route::prefix('v1')->group(function () {
 			Route::get('/leads/{leadId}/comments', [EventController::class, 'getComments']);
 			Route::get('/leads/{leadId}/follow-ups', [EventController::class, 'getFollowUps']);
 			Route::get('/leads/{leadId}/calls', [EventController::class, 'getCalls']);
+			Route::get('/call-stats', [EventController::class, 'getCallStats']);
 		});
 
 		Route::middleware('api-lead-permission:edit.lead')->group(function () {

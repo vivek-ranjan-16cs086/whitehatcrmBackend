@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
 use App\Models\LeadTimelineEvent;
 use App\Models\User;
@@ -301,6 +303,43 @@ class EventController extends Controller
 		]);
 	}
 
+	public function getCallStats(Request $request): JsonResponse
+	{
+		$filters = $request->validate([
+			'user_id' => ['sometimes', 'required', 'integer', 'min:1'],
+			'from' => ['required_with:to', 'date_format:Y-m-d'],
+			'to' => ['required_with:from', 'date_format:Y-m-d', 'after_or_equal:from'],
+		]);
+
+		$user = $request->user('api');
+		$userId = (int) ($filters['user_id'] ?? $user->id);
+
+		if ($userId !== (int) $user->id) {
+			abort_unless($user->canViewAllLeads(), 403);
+			User::findOrFail($userId);
+		}
+
+		$today = today()->toDateString();
+		$from = $filters['from'] ?? $today;
+		$to = $filters['to'] ?? $today;
+
+		$totalCalls = LeadTimelineEvent::where('event_type', 'CALL')
+			->where('user_id', $userId)
+			->where('created_at', '>=', Carbon::parse($from)->startOfDay())
+			->where('created_at', '<', Carbon::parse($to)->startOfDay()->addDay())
+			->count();
+
+		return response()->json([
+			'success' => true,
+			'data' => [
+				'user_id' => $userId,
+				'from' => $from,
+				'to' => $to,
+				'total_calls' => $totalCalls,
+			],
+		]);
+	}
+
 	private function ensureLeadAccessible($leadId, User $user): void
 	{
 		$query = Lead::whereKey($leadId);
@@ -330,23 +369,25 @@ class EventController extends Controller
 				->store('call_recordings', 'public');
 		}
 
-		// timeline event
-		$event = LeadTimelineEvent::create([
-			'lead_id' => $leadId,
-			'user_id' => $user->id,
-			'user_name' => $user->name,
-			'user_role' => $user->getRoleNames()->first(),
-			'event_type' => 'CALL',
-			'call_outcome' => $request->call_outcome,
-		]);
+		[$event, $response] = DB::transaction(function () use ($leadId, $user, $request, $recordingPath) {
+			$event = LeadTimelineEvent::create([
+				'lead_id' => $leadId,
+				'user_id' => $user->id,
+				'user_name' => $user->name,
+				'user_role' => $user->getRoleNames()->first(),
+				'event_type' => 'CALL',
+				'call_outcome' => $request->call_outcome,
+			]);
 
-		// lead response table me save
-		   $response = LeadResponse::create([
-			'lead_id' => $leadId,
-			'user_id' => $user->id,
-			'call_recording' => $recordingPath,
-			'note' => $request->note,
-		]);
+			$response = LeadResponse::create([
+				'lead_id' => $leadId,
+				'user_id' => $user->id,
+				'call_recording' => $recordingPath,
+				'note' => $request->note ?? '',
+			]);
+
+			return [$event, $response];
+		});
 
 		return response()->json([
 			'success' => true,
