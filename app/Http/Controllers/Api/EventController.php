@@ -307,12 +307,14 @@ class EventController extends Controller
 	{
 		$filters = $request->validate([
 			'user_id' => ['required', 'integer', 'min:1'],
+			'lead_id' => ['sometimes', 'required', 'integer', 'min:1'],
 			'from' => ['required_with:to', 'date_format:Y-m-d'],
 			'to' => ['required_with:from', 'date_format:Y-m-d', 'after_or_equal:from'],
 		]);
 
 		$userId = (int) $filters['user_id'];
 		User::findOrFail($userId);
+		$leadId = isset($filters['lead_id']) ? (int) $filters['lead_id'] : null;
 
 		$today = today()->toDateString();
 		$from = $filters['from'] ?? $today;
@@ -320,6 +322,7 @@ class EventController extends Controller
 
 		$totalCalls = LeadTimelineEvent::where('event_type', 'CALL')
 			->where('user_id', $userId)
+			->when($leadId !== null, fn ($query) => $query->where('lead_id', $leadId))
 			->where('created_at', '>=', Carbon::parse($from)->startOfDay())
 			->where('created_at', '<', Carbon::parse($to)->startOfDay()->addDay())
 			->count();
@@ -328,6 +331,7 @@ class EventController extends Controller
 			'success' => true,
 			'data' => [
 				'user_id' => $userId,
+				'lead_id' => $leadId,
 				'from' => $from,
 				'to' => $to,
 				'total_calls' => $totalCalls,

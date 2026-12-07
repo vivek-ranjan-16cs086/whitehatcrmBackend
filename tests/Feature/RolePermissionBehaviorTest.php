@@ -127,6 +127,10 @@ class RolePermissionBehaviorTest extends TestCase
         $this->actingAs($admin, 'api');
         $this->getJson('/api/v1/call-stats')->assertUnprocessable();
         $this->getJson($statsUrl)->assertOk()->assertJsonPath('data.total_calls', 1);
+        $this->getJson($statsUrl.'&lead_id='.$lead->id)
+            ->assertOk()->assertJsonPath('data.lead_id', $lead->id)->assertJsonPath('data.total_calls', 1);
+        $this->getJson($statsUrl.'&lead_id='.($lead->id + 1))
+            ->assertOk()->assertJsonPath('data.total_calls', 0);
         $this->getJson($statsUrl.'&from=2026-12-06&to=2026-12-06')
             ->assertOk()->assertJsonPath('data.total_calls', 0);
         $this->getJson($statsUrl.'&from=2026-12-07')->assertUnprocessable();
