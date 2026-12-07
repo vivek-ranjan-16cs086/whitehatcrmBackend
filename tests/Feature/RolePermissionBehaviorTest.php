@@ -108,25 +108,29 @@ class RolePermissionBehaviorTest extends TestCase
             ->assertJsonFragment(['user_id' => $assignedUser->id]);
     }
 
-    public function test_call_stats_count_logged_calls_in_range_and_require_team_access_for_other_users(): void
+    public function test_call_stats_count_salesperson_calls_and_require_super_admin_access(): void
     {
         $this->travelTo(now()->setDate(2026, 12, 7)->setTime(12, 0));
 
         $salesperson = $this->userWithPermissions('business-associate', ['view.lead', 'edit.lead']);
         $manager = $this->userWithPermissions('regional-manager', ['view.lead', 'view_team.lead']);
+        $admin = $this->userWithPermissions('super-admin', []);
         $lead = Lead::create(['name' => 'Client', 'status' => 'active', 'assigned_to' => $salesperson->id]);
 
         $this->actingAs($salesperson, 'api');
         $this->postJson("/api/v1/leads/{$lead->id}/calls", ['call_outcome' => 'answered'])->assertOk();
         $this->postJson("/api/v1/leads/{$lead->id}/comments", ['message' => 'Client note'])->assertOk();
-        $this->getJson('/api/v1/call-stats')->assertOk()->assertJsonPath('data.total_calls', 1);
-        $this->getJson('/api/v1/call-stats?from=2026-12-06&to=2026-12-06')
-            ->assertOk()->assertJsonPath('data.total_calls', 0);
-        $this->getJson('/api/v1/call-stats?from=2026-12-07')->assertUnprocessable();
-        $this->getJson('/api/v1/call-stats?user_id='.$manager->id)->assertForbidden();
+        $statsUrl = '/api/v1/call-stats?user_id='.$salesperson->id;
+        $this->getJson($statsUrl)->assertForbidden();
+        $this->actingAs($manager, 'api')->getJson($statsUrl)->assertForbidden();
 
-        $this->actingAs($manager, 'api')
-            ->getJson('/api/v1/call-stats?from=2026-12-01&to=2026-12-07&user_id='.$salesperson->id)
+        $this->actingAs($admin, 'api');
+        $this->getJson('/api/v1/call-stats')->assertUnprocessable();
+        $this->getJson($statsUrl)->assertOk()->assertJsonPath('data.total_calls', 1);
+        $this->getJson($statsUrl.'&from=2026-12-06&to=2026-12-06')
+            ->assertOk()->assertJsonPath('data.total_calls', 0);
+        $this->getJson($statsUrl.'&from=2026-12-07')->assertUnprocessable();
+        $this->getJson($statsUrl.'&from=2026-12-01&to=2026-12-07')
             ->assertOk()
             ->assertJsonPath('data.user_id', $salesperson->id)
             ->assertJsonPath('data.total_calls', 1);

@@ -306,18 +306,13 @@ class EventController extends Controller
 	public function getCallStats(Request $request): JsonResponse
 	{
 		$filters = $request->validate([
-			'user_id' => ['sometimes', 'required', 'integer', 'min:1'],
+			'user_id' => ['required', 'integer', 'min:1'],
 			'from' => ['required_with:to', 'date_format:Y-m-d'],
 			'to' => ['required_with:from', 'date_format:Y-m-d', 'after_or_equal:from'],
 		]);
 
-		$user = $request->user('api');
-		$userId = (int) ($filters['user_id'] ?? $user->id);
-
-		if ($userId !== (int) $user->id) {
-			abort_unless($user->canViewAllLeads(), 403);
-			User::findOrFail($userId);
-		}
+		$userId = (int) $filters['user_id'];
+		User::findOrFail($userId);
 
 		$today = today()->toDateString();
 		$from = $filters['from'] ?? $today;
