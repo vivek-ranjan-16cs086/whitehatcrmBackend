@@ -176,7 +176,6 @@
 							<i class="bi bi-download"></i> Download Excel template
 						</a>
 						<form id="importLeadsForm" enctype="multipart/form-data">
-							@csrf
 							<div class="mb-3">
 								<label for="import_source" class="form-label">Default lead source</label>
 								<select id="import_source" name="source_website" class="form-select">
@@ -1104,8 +1103,9 @@ $(document).on('change', '#leadPageLength', function () {
 		importButton.prop('disabled', true).text('Importing...');
 
 		$.ajax({
-			url: '{{ route("lead-managment.import") }}',
+			url: '{{ route("lead-managment.import", [], false) }}',
 			type: 'POST',
+			headers: { 'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content') },
 			data: formData,
 			processData: false,
 			contentType: false,
@@ -1149,7 +1149,9 @@ $(document).on('change', '#leadPageLength', function () {
 				}
 			},
 			error: function (xhr) {
-				const message = xhr.responseJSON?.message || 'Could not import the file.';
+				const message = xhr.status === 419
+					? 'Refresh the Leads page, sign in again if prompted, and retry the import.'
+					: xhr.responseJSON?.message || 'Could not import the file.';
 				Swal.fire({
 					icon: 'error',
 					title: 'Import failed',
