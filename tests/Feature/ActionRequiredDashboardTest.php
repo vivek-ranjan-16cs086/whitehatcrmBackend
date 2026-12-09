@@ -145,10 +145,15 @@ class ActionRequiredDashboardTest extends TestCase
         $metrics = app(PipelineHealthService::class)->getMetrics($admin)['breakdown'];
         $this->actingAs($admin);
         foreach ([
-            'overdue' => ['overdue_followups', [$past->id, $expired->id]],
-            'no-follow-up' => ['no_followup', [$stale->id, $recent->id]],
-            'stale' => ['stale_leads', [$stale->id]],
-        ] as $filter => [$metric, $expectedIds]) {
+            'overdue' => ['overdue_followups', [$past->id, $expired->id], 'The scheduled follow-up date and time has already passed.'],
+            'no-follow-up' => ['no_followup', [$stale->id, $recent->id], 'have no follow-up date and time scheduled.'],
+            'stale' => ['stale_leads', [$stale->id], 'were created at least 7 days ago.'],
+        ] as $filter => [$metric, $expectedIds, $description]) {
+            $this->get(route('lead-management.index', ['attention' => $filter]))
+                ->assertOk()
+                ->assertSee($description)
+                ->assertSeeInOrder(['<span>Status</span>', '<th>Follow-up Date &amp; Time</th>', '<span>Visit</span>', '<span>Visit Date</span>'], false);
+
             $response = $this->getJson(route('lead-management.ajax-list', [
                 'attention' => $filter,
                 'start' => 0,

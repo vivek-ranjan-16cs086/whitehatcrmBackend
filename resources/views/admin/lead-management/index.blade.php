@@ -60,6 +60,20 @@
 			</div><div class="lead-search-actions"><div id="leadSearchSlot"></div><button type="button" id="resetLeadFilters" class="btn btn-outline-secondary btn-sm" title="Clear all filters"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Reset</button></div></div>
 
 		<div class="card-body">
+            @php
+                $monitorView = match (request()->query('attention')) {
+                    'overdue' => ['Overdue follow-ups', 'The scheduled follow-up date and time has already passed. This includes leads marked New, Active, Follow Up, or Follow Up Expired.'],
+                    'no-follow-up' => ['No follow-up set', 'Leads marked New, Active, or Follow Up that have no follow-up date and time scheduled.'],
+                    'stale' => ['Stale leads · 7+ days', 'Leads that are still marked Active and were created at least 7 days ago.'],
+                    default => null,
+                };
+            @endphp
+            @if ($monitorView)
+                <div id="leadMonitorDescription" class="mb-3">
+                    <h2 class="h6 mb-1">{{ $monitorView[0] }}</h2>
+                    <p class="small text-muted mb-0">{{ $monitorView[1] }}</p>
+                </div>
+            @endif
 			<div class="table-responsive">
 				<table id="leads-table" class="table leads-table">
 					<thead>
@@ -107,18 +121,19 @@
                                     @endforeach
                                 </select>
                             </th>
+							<th>Follow-up Date &amp; Time</th>
 							<th class="lead-filter-heading"><span>Visit</span>
-                                <select class="form-select form-select-sm lead-column-filter" data-lead-column-filter="visit_date" aria-label="Filter Visit">
+                                <select class="form-select form-select-sm lead-column-filter" data-lead-column-filter="visit_status" aria-label="Filter Visit Status">
                                     <option value="">All</option>
-                                    @foreach($headerFilters['visit_date'] as $option)
+                                    @foreach($headerFilters['visit_status'] as $option)
                                         <option value="{{ $option['value'] }}">{{ $option['label'] }}</option>
                                     @endforeach
                                 </select>
                             </th>
-							<th class="lead-filter-heading"><span>Visit Status</span>
-                                <select class="form-select form-select-sm lead-column-filter" data-lead-column-filter="visit_status" aria-label="Filter Visit Status">
+							<th class="lead-filter-heading"><span>Visit Date</span>
+                                <select class="form-select form-select-sm lead-column-filter" data-lead-column-filter="visit_date" aria-label="Filter Visit Date">
                                     <option value="">All</option>
-                                    @foreach($headerFilters['visit_status'] as $option)
+                                    @foreach($headerFilters['visit_date'] as $option)
                                         <option value="{{ $option['value'] }}">{{ $option['label'] }}</option>
                                     @endforeach
                                 </select>
@@ -309,13 +324,13 @@
                     <p id="leadViewSummary" class="small text-muted"></p>
                     <ul class="nav nav-tabs mb-3" role="tablist">
                         <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#leadDetailsPane" type="button" role="tab">Details</button></li>
-                        @foreach(['timeline' => 'Timeline', 'responses' => 'Responses & calls', 'ownership' => 'Ownership history'] as $section => $label)
+                        @foreach(['timeline' => 'Timeline', 'responses' => 'Responses', 'calls' => 'Call logs', 'ownership' => 'Ownership history'] as $section => $label)
                         <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#lead-{{ $section }}" type="button" role="tab">{{ $label }} <span data-count="{{ $section }}" class="badge bg-light text-dark">0</span></button></li>
                         @endforeach
                     </ul>
                     <div class="tab-content">
                         <div class="tab-pane fade show active" id="leadDetailsPane" role="tabpanel"><dl class="row mb-0" id="leadViewDetails" style="overflow-wrap:anywhere;white-space:pre-wrap"></dl></div>
-                        @foreach(['timeline', 'responses', 'ownership'] as $section)
+                        @foreach(['timeline', 'responses', 'calls', 'ownership'] as $section)
                         <div class="tab-pane fade" id="lead-{{ $section }}" role="tabpanel">
                             @if($section === 'ownership')<p class="small text-muted">Recorded assignments and transfers, newest first. Earlier changes appear only if they were recorded.</p>@endif
                             <div data-history="{{ $section }}"></div>
@@ -594,7 +609,7 @@ if (pendingLeadId && !/^\d+$/.test(pendingLeadId)) {
 			serverSide: true,
             order: [],
             autoWidth: true,
-            columnDefs: [{ targets: [4,5,6,7,8,9,10,11,12,13,14], orderable: false }],
+            columnDefs: [{ targets: [4,5,6,7,8,9,10,11,12,13,14,15], orderable: false }],
 			destroy: true,
 
 			//added
@@ -671,8 +686,9 @@ d.open_lead_id = pendingLeadId;
 
                 { data: 'assigned_to', render: renderLeadAssignee },
                 { data: 'status', orderable: false, searchable: false, render: renderLeadField('status') },
-                { data: 'visit_date', render: renderLeadField('visit_date') },
+                { data: 'follow_up_date' },
                 { data: 'visit_status', render: renderLeadField('visit_status') },
+                { data: 'visit_date', render: renderLeadField('visit_date') },
                 { data: 'inventory', render: renderLeadField('inventory') },
                 { data: 'project', render: renderLeadField('project_id') },
                 { data: 'type', orderable: false, searchable: false, render: renderLeadField('type') },
@@ -706,27 +722,27 @@ d.open_lead_id = pendingLeadId;
 						{
 							extend: 'copyHtml5',
 							title: 'Leads',
-							exportOptions: { columns: [1,2,3,4,5,6,7,8,9,10,11,12,13], orthogonal: 'export', format: { header: leadExportHeading } }
+							exportOptions: { columns: [1,2,3,4,5,6,7,8,9,10,11,12,13,14], orthogonal: 'export', format: { header: leadExportHeading } }
 						},
 						{
 							extend: 'excelHtml5',
 							title: 'Leads',
-							exportOptions: { columns: [1,2,3,4,5,6,7,8,9,10,11,12,13], orthogonal: 'export', format: { header: leadExportHeading } }
+							exportOptions: { columns: [1,2,3,4,5,6,7,8,9,10,11,12,13,14], orthogonal: 'export', format: { header: leadExportHeading } }
 						},
 						{
 							extend: 'csv',
 							title: 'Leads',
-							exportOptions: { columns: [1,2,3,4,5,6,7,8,9,10,11,12,13], orthogonal: 'export', format: { header: leadExportHeading } }
+							exportOptions: { columns: [1,2,3,4,5,6,7,8,9,10,11,12,13,14], orthogonal: 'export', format: { header: leadExportHeading } }
 						},
 						{
 							extend: 'pdfHtml5',
 							title: 'Leads',
-							exportOptions: { columns: [1,2,3,4,5,6,7,8,9,10,11,12,13], orthogonal: 'export', format: { header: leadExportHeading } }
+							exportOptions: { columns: [1,2,3,4,5,6,7,8,9,10,11,12,13,14], orthogonal: 'export', format: { header: leadExportHeading } }
 						},
 						{
 							extend: 'print',
 							title: 'Leads',
-							exportOptions: { columns: [1,2,3,4,5,6,7,8,9,10,11,12,13], orthogonal: 'export', format: { header: leadExportHeading } }
+							exportOptions: { columns: [1,2,3,4,5,6,7,8,9,10,11,12,13,14], orthogonal: 'export', format: { header: leadExportHeading } }
 						}
 					]
 				}
@@ -797,6 +813,7 @@ window.setLeadView = function (view, attention = null) {
     }
     currentLeadView = view;
     pendingAttention = attention === 'unassigned' ? attention : null;
+    $('#leadMonitorDescription').prop('hidden', true);
 
     sessionStorage.setItem('selectedLeadView', view);
     const destination = new URL(window.location.href);

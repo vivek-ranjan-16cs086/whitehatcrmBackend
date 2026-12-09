@@ -111,9 +111,11 @@ class LeadTableColumnsTest extends TestCase
     {
         $admin = User::factory()->create();
         $admin->assignRole(Role::create(['name' => 'super-admin', 'guard_name' => 'web']));
+        $this->actingAs($admin)->get(route('lead-management.index'))->assertOk()
+            ->assertSeeInOrder(['<span>Status</span>', '<th>Follow-up Date &amp; Time</th>', '<span>Visit</span>', '<span>Visit Date</span>'], false);
         foreach (['Zebra Estate', 'Alpha Estate'] as $name) {
             $project = Project::create(['name' => $name, 'email' => 'test@example.com', 'phone' => '1234567890']);
-            $lead = Lead::create(['name' => $name, 'assigned_to' => $admin->id, 'inventory' => '3 BHK', 'visit_date' => '2026-10-31', 'visit_status' => 'scheduled']);
+            $lead = Lead::create(['name' => $name, 'assigned_to' => $admin->id, 'inventory' => '3 BHK', 'visit_date' => '2026-10-31', 'visit_status' => 'scheduled', 'follow_up_date' => '2026-10-30 14:35:00']);
             $lead->forceFill(['project_id' => $project->id])->save();
         }
         $this->actingAs($admin)->getJson(route('lead-management.ajax-list', [
@@ -122,6 +124,7 @@ class LeadTableColumnsTest extends TestCase
         ]))->assertOk()->assertJsonPath('data.0.project', 'Alpha Estate')
             ->assertJsonPath('data.1.project', 'Zebra Estate')
             ->assertJsonPath('data.0.inventory', '3 BHK')
+            ->assertJsonPath('data.0.follow_up_date', '30 Oct 2026, 02:35 PM')
             ->assertJsonPath('data.0.visit_date', '31 Oct 2026')
             ->assertJsonPath('data.0.visit_status', 'Scheduled');
     }

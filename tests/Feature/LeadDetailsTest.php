@@ -94,6 +94,31 @@ class LeadDetailsTest extends TestCase
         $this->assertDatabaseHas('lead_timeline_events', ['message' => $combined]);
     }
 
+    public function test_call_logs_show_linked_details_and_respect_activity_visibility(): void
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole(Role::create(['name' => 'super-admin', 'guard_name' => 'web']));
+        $owner = User::factory()->create();
+        $owner->givePermissionTo(Permission::create(['name' => 'view.lead', 'guard_name' => 'web']));
+        $lead = Lead::create(['name' => 'Buyer', 'assigned_to' => $owner->id]);
+
+        $this->actingAs($admin, 'api')->postJson("/api/v1/leads/{$lead->id}/calls", [
+            'call_outcome' => 'answered', 'note' => 'Asked for pricing',
+        ])->assertOk();
+        $call = LeadTimelineEvent::where('event_type', 'CALL')->sole();
+        $response = $call->leadResponse;
+        $this->assertNotNull($response);
+        $response->update(['call_recording' => 'call_recordings/example.mp3']);
+        $this->actingAs($admin, 'web')->getJson(route('lead-management.details', [$lead, 'section' => 'calls']))
+            ->assertOk()->assertJsonPath('total', 1)
+            ->assertJsonPath('items.0.call_outcome', 'answered')
+            ->assertJsonPath('items.0.user_name', $admin->name)
+            ->assertJsonPath('items.0.message', 'Asked for pricing')
+            ->assertJsonPath('items.0.recording_url', route('lead-management.recording', [$lead, $response]));
+        $this->actingAs($owner, 'web')->getJson(route('lead-management.details', $lead))
+            ->assertOk()->assertJsonPath('sections.calls.total', 0);
+    }
+
     public function test_recording_cannot_be_requested_from_a_different_lead(): void
     {
         $admin = User::factory()->create();

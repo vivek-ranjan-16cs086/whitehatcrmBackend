@@ -588,7 +588,7 @@ public function index(Request $request, LeadEnumOptions $enums)
 				'type' => $typeBadge,
 				'assigned_to' => e($assignedUserName ?: 'Unassigned'),
 				'follow_up_date' => $row->follow_up_date
-					? date('d M Y', strtotime($row->follow_up_date))
+					? $row->follow_up_date->format('d M Y, h:i A')
 					: '-',
 				'created_at' => $row->created_at
 					? date('d M Y H:i', strtotime($row->created_at))

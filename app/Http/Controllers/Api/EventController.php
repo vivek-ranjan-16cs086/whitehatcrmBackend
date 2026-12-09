@@ -53,6 +53,7 @@ class EventController extends Controller
 		$user = auth()->user();
 		$this->ensureLeadAccessible($leadId, $user);
 		$events = LeadTimelineEvent::where('lead_id', $leadId)
+			->where('event_type', '!=', 'CALL')
 			->where(fn ($query) => $query->where('event_type', 'COMMENT')->orWhereNotNull('lead_response_id'))
 			->with('leadResponse')
 			->when(!$user->hasRole('super-admin', 'web'), function ($query) use ($user) {
@@ -384,6 +385,7 @@ class EventController extends Controller
 				'call_recording' => $recordingPath,
 				'note' => $request->note ?? '',
 			]);
+			$event->leadResponse()->associate($response)->save();
 
 			return [$event, $response];
 		});

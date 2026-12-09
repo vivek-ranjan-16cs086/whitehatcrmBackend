@@ -13,6 +13,8 @@ use Illuminate\Support\Facades\Storage;
 
 class LeadDetailsController extends Controller
 {
+    private const SECTIONS = ['timeline', 'responses', 'calls', 'ownership'];
+
     private function authorizeLead(Request $request, Lead $lead): bool
     {
         $user = $request->user();
@@ -34,7 +36,7 @@ class LeadDetailsController extends Controller
     public function show(Request $request, Lead $lead)
     {
         $admin = $this->authorizeLead($request, $lead);
-        $request->validate(['section' => 'nullable|in:timeline,responses,ownership', 'page' => 'nullable|integer|min:1|max:1000000']);
+        $request->validate(['section' => 'nullable|in:'.implode(',', self::SECTIONS), 'page' => 'nullable|integer|min:1|max:1000000']);
         if ($request->filled('section')) {
             return response()->json($this->section($request, $lead, $request->string('section')->toString(), $admin));
         }
@@ -63,7 +65,7 @@ class LeadDetailsController extends Controller
             'id' => $lead->id, 'name' => $lead->name, 'fields' => $fields,
             'current_owner' => $lead->assignedUser?->name ?? 'Unassigned',
             'activity_scope' => $admin ? 'Complete recorded history' : 'Your recorded activity and assignments',
-            'sections' => collect(['timeline', 'responses', 'ownership'])->mapWithKeys(fn ($section) => [$section => $this->section($request, $lead, $section, $admin)]),
+            'sections' => collect(self::SECTIONS)->mapWithKeys(fn ($section) => [$section => $this->section($request, $lead, $section, $admin)]),
         ]);
     }
 
@@ -79,6 +81,9 @@ class LeadDetailsController extends Controller
             if ($section === 'ownership') {
                 $query->where('event_type', 'TRANSFER');
             }
+            if ($section === 'calls') {
+                $query->where('event_type', 'CALL')->with('leadResponse');
+            }
             if (! $admin) {
                 $query->where(fn ($q) => $q->where('user_id', $request->user()->id)
                     ->orWhere(fn ($q) => $q->where('event_type', 'TRANSFER')->where('assigned_to_user_id', $request->user()->id)));
@@ -87,22 +92,56 @@ class LeadDetailsController extends Controller
         $page = $query->orderByDesc('created_at')->orderByDesc('id')->paginate(25, ['*'], 'page', (int) $request->input('page', 1));
         $ids = $page->getCollection()->flatMap(fn ($row) => [$row->user_id, $row->assigned_to_user_id])->filter()->unique();
         $names = User::whereIn('id', $ids)->pluck('name', 'id');
-        $items = $page->getCollection()->map(function ($row) use ($section, $lead, $names) {
+        $items = $page->getCollection()->map(function ($row) use ($section, $lead, $names, $admin, $request) {
             if ($section === 'responses') {
                 return ['id' => $row->id, 'type' => 'RESPONSE', 'message' => $row->note,
                     'user_name' => $row->user?->name ?? 'Former user', 'created_at' => $this->time($row->created_at),
                     'recording_url' => $row->call_recording ? route('lead-management.recording', [$lead, $row]) : null];
             }
 
-            return ['id' => $row->id, 'type' => $row->event_type, 'message' => $row->displayMessage(),
+            $item = ['id' => $row->id, 'type' => $row->event_type, 'message' => $row->displayMessage(),
                 'user_name' => $row->user_name ?: ($names[$row->user_id] ?? 'System / former user'), 'user_role' => $row->user_role,
                 'created_at' => $this->time($row->created_at), 'follow_up_date' => $this->time($row->follow_up_date),
                 'call_outcome' => $row->call_outcome, 'phone' => $row->phone,
                 'assigned_to' => $row->assigned_to_user_id ? ($names[$row->assigned_to_user_id] ?? 'Former user #'.$row->assigned_to_user_id) : null,
                 'assignment_context_id' => $row->assignment_context_id];
+
+            if ($section === 'calls') {
+                $response = $this->callResponse($row);
+                if ($response && (int) $response->lead_id === (int) $lead->id
+                    && ($admin || (int) $response->user_id === (int) $request->user()->id)) {
+                    $item['message'] = $response->note ?: $item['message'];
+                    $item['recording_url'] = $response->call_recording
+                        ? route('lead-management.recording', [$lead, $response])
+                        : null;
+                }
+            }
+
+            return $item;
         });
 
         return ['items' => $items, 'total' => $page->total(), 'page' => $page->currentPage(), 'has_more' => $page->hasMorePages()];
+    }
+
+    private function callResponse(LeadTimelineEvent $event): ?LeadResponse
+    {
+        if ($event->lead_response_id || ! $event->user_id || ! $event->created_at) {
+            return $event->leadResponse;
+        }
+
+        // Older calls were saved with a separate response and no foreign key.
+        $responses = LeadResponse::where('lead_id', $event->lead_id)
+            ->where('user_id', $event->user_id)
+            ->where('created_at', $event->created_at)
+            ->limit(2)->get();
+
+        if ($responses->count() !== 1) {
+            return null;
+        }
+
+        $response = $responses->first();
+
+        return LeadTimelineEvent::where('lead_response_id', $response->id)->exists() ? null : $response;
     }
 
     public function recording(Request $request, Lead $lead, LeadResponse $response)
