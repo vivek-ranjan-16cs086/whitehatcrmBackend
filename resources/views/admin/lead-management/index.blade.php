@@ -81,7 +81,6 @@
 							<th class="lead-selection-cell"><input type="checkbox" id="selectAllLeads" class="form-check-input lead-select-checkbox" aria-label="Select all leads on this page" title="Select all leads on this page"></th>
 							<th>Name</th>
 							<th>Phone</th>
-							<th>Message</th>
 							<th class="lead-filter-heading" data-export-heading="Source Website"><span>Source</span>
                                 <select class="form-select form-select-sm lead-column-filter" data-lead-column-filter="source_website" aria-label="Filter Source">
                                     <option value="">All</option>
@@ -162,6 +161,7 @@
                                     @endforeach
                                 </select>
                             </th>
+							<th class="lead-message-cell">Message</th>
 							<th>Action</th>
 						</tr>
 					</thead>
@@ -609,7 +609,7 @@ if (pendingLeadId && !/^\d+$/.test(pendingLeadId)) {
 			serverSide: true,
             order: [],
             autoWidth: true,
-            columnDefs: [{ targets: [4,5,6,7,8,9,10,11,12,13,14,15], orderable: false }],
+            columnDefs: [{ targets: [3,4,5,6,7,8,9,10,11,12,13,15], orderable: false }],
 			destroy: true,
 
 			//added
@@ -651,7 +651,6 @@ d.open_lead_id = pendingLeadId;
 
 				{ data: 'phone' },
 
-				{ data: 'message', className: 'lead-message-cell' },
 				{
 					data: 'source_website',
 					render: (data, type, row) => type === 'export' && !row.edit_data?.source_website ? '' : data
@@ -692,6 +691,7 @@ d.open_lead_id = pendingLeadId;
                 { data: 'inventory', render: renderLeadField('inventory') },
                 { data: 'project', render: renderLeadField('project_id') },
                 { data: 'type', orderable: false, searchable: false, render: renderLeadField('type') },
+				{ data: 'message', className: 'lead-message-cell' },
 
 				{
 					data: 'action',

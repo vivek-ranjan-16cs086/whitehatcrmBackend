@@ -36,6 +36,7 @@ class LeadTableColumnsTest extends TestCase
         $document = new \DOMDocument();
         @$document->loadHTML($html);
         $xpath = new \DOMXPath($document);
+        $this->assertSame(1, $xpath->query("//table[@id='leads-table']/thead/tr/th[last() - 1][normalize-space(.)='Message' and following-sibling::th[1][normalize-space(.)='Action']]")->length);
         $this->assertSame(1, $xpath->query("//input[@id='leadDateFrom' and @type='hidden']")->length);
         $this->assertSame(1, $xpath->query("//input[@id='leadDateTo' and @type='hidden']")->length);
         $this->assertSame(1, $xpath->query("//button[@id='leadCalendarToggle']")->length);
