@@ -62,7 +62,7 @@
 		<div class="card-body">
             @php
                 $monitorView = match (request()->query('attention')) {
-                    'overdue' => ['Overdue follow-ups', 'The scheduled follow-up date and time has already passed. This includes leads marked New, Active, Follow Up, or Follow Up Expired.'],
+                    'overdue' => ['Overdue follow-ups', 'Leads marked Follow Up Expired.'],
                     'no-follow-up' => ['No follow-up set', 'Leads marked New, Active, or Follow Up that have no follow-up date and time scheduled.'],
                     'stale' => ['Stale leads · 7+ days', 'Leads that are still marked Active and were created at least 7 days ago.'],
                     default => null,

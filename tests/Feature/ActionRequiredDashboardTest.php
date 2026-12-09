@@ -71,13 +71,13 @@ class ActionRequiredDashboardTest extends TestCase
 
         $overdue = Lead::create([
             'name' => 'My overdue lead',
-            'status' => 'follow_up',
+            'status' => 'follow_up_expired',
             'assigned_to' => $user->id,
             'follow_up_date' => now()->subDay()->toDateString(),
         ]);
         Lead::create([
             'name' => 'Another users overdue lead',
-            'status' => 'follow_up',
+            'status' => 'follow_up_expired',
             'assigned_to' => User::factory()->create()->id,
             'follow_up_date' => now()->subDay()->toDateString(),
         ]);
@@ -134,6 +134,7 @@ class ActionRequiredDashboardTest extends TestCase
         $past = Lead::create(['name' => 'Past today', 'status' => 'follow_up', 'follow_up_date' => now()->subHour()]);
         $past->forceFill(['created_at' => now()->subDays(8)])->save();
         $expired = Lead::create(['name' => 'Expired follow-up', 'status' => 'follow_up_expired', 'follow_up_date' => now()->subDay()]);
+        $expiredWithoutDate = Lead::create(['name' => 'Expired without a date', 'status' => 'follow_up_expired']);
         $stale = Lead::create(['name' => 'Exactly seven days old', 'status' => 'active']);
         $stale->forceFill(['created_at' => now()->subDays(7)])->save();
         $recent = Lead::create(['name' => 'Just under seven days old', 'status' => 'active']);
@@ -145,7 +146,7 @@ class ActionRequiredDashboardTest extends TestCase
         $metrics = app(PipelineHealthService::class)->getMetrics($admin)['breakdown'];
         $this->actingAs($admin);
         foreach ([
-            'overdue' => ['overdue_followups', [$past->id, $expired->id], 'The scheduled follow-up date and time has already passed.'],
+            'overdue' => ['overdue_followups', [$expired->id, $expiredWithoutDate->id], 'Leads marked Follow Up Expired.'],
             'no-follow-up' => ['no_followup', [$stale->id, $recent->id], 'have no follow-up date and time scheduled.'],
             'stale' => ['stale_leads', [$stale->id], 'were created at least 7 days ago.'],
         ] as $filter => [$metric, $expectedIds, $description]) {

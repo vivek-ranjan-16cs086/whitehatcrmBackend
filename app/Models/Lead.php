@@ -188,14 +188,14 @@ class Lead extends Model
     {
         $statuses = match ($filter) {
             'stale' => ['active'],
-            'overdue' => ['new', 'active', 'follow_up', 'follow_up_expired'],
+            'overdue' => ['follow_up_expired'],
             default => ['new', 'active', 'follow_up'],
         };
 
         $query->whereIn('leads.status', $statuses);
 
         return match ($filter) {
-            'overdue' => $query->where('leads.follow_up_date', '<', $now),
+            'overdue' => $query,
             'no-follow-up' => $query->whereNull('leads.follow_up_date'),
             'stale' => $query->where('leads.created_at', '<=', $now->copy()->subDays(7)),
         };
