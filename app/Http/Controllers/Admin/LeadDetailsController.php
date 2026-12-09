@@ -45,6 +45,12 @@ class LeadDetailsController extends Controller
             'sub_response_id' => 'Current response', 'created_at' => 'Arrived at', 'updated_at' => 'Last updated',
             'created_by' => 'Created by', 'updated_by' => 'Updated by', 'source_website' => 'Source',
             'source_submitted_at' => 'Source submitted at'];
+        $priority = array_flip([
+            'name', 'phone', 'email', 'status', 'assigned_to', 'follow_up_date',
+            'visit_status', 'visit_date', 'project_id', 'type', 'inventory',
+            'budget_min', 'budget_max', 'source_website', 'source_page_name',
+            'message', 'notes', 'remarks', 'created_at', 'id',
+        ]);
         $fields = collect($lead->getAttributes())->except(['deleted_at'])->map(function ($value, $key) use ($lead, $labels) {
             $value = match ($key) {
                 'assigned_to' => $lead->assignedUser?->name ?? 'Unassigned',
@@ -58,8 +64,8 @@ class LeadDetailsController extends Controller
                 default => $value,
             };
 
-            return ['label' => $labels[$key] ?? ucwords(str_replace('_', ' ', $key)), 'value' => $value];
-        })->values();
+            return ['label' => $labels[$key] ?? ucwords(str_replace('_', ' ', $key)), 'value' => blank($value) ? null : $value];
+        })->sortBy(fn ($field, $key) => [$field['value'] === null, $priority[$key] ?? PHP_INT_MAX])->values();
 
         return response()->json([
             'id' => $lead->id, 'name' => $lead->name, 'fields' => $fields,

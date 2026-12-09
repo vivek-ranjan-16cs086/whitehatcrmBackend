@@ -39,17 +39,23 @@ class LeadDetailsTest extends TestCase
         $admin = User::factory()->create();
         $admin->assignRole(Role::create(['name' => 'super-admin', 'guard_name' => 'web']));
         $owner = User::factory()->create();
-        $lead = Lead::create(['name' => 'Detailed lead', 'assigned_to' => $owner->id, 'message' => str_repeat('Full message ', 100)]);
+        $lead = Lead::create(['name' => 'Detailed lead', 'assigned_to' => $owner->id, 'phone' => '9876543210',
+            'status' => 'follow_up', 'follow_up_date' => '2026-12-12 14:30:00', 'message' => str_repeat('Full message ', 100)]);
         LeadResponse::create(['lead_id' => $lead->id, 'user_id' => $owner->id, 'note' => 'Response note']);
         for ($i = 0; $i < 27; $i++) {
             LeadTimelineEvent::create(['lead_id' => $lead->id, 'user_id' => $owner->id, 'event_type' => $i === 0 ? 'TRANSFER' : 'COMMENT', 'message' => 'Event '.$i, 'assigned_to_user_id' => $owner->id]);
         }
-        $this->actingAs($admin)->getJson(route('lead-management.details', $lead))
+        $response = $this->actingAs($admin)->getJson(route('lead-management.details', $lead))
             ->assertOk()->assertJsonPath('current_owner', $owner->name)
             ->assertJsonFragment(['label' => 'Message', 'value' => str_repeat('Full message ', 100)])
             ->assertJsonPath('sections.responses.items.0.message', 'Response note')
             ->assertJsonPath('sections.timeline.total', 27)->assertJsonCount(25, 'sections.timeline.items')
             ->assertJsonPath('sections.timeline.has_more', true)->assertJsonPath('sections.ownership.total', 1);
+        $fields = $response->json('fields');
+        $this->assertSame(['Name', 'Phone', 'Status', 'Current owner', 'Follow Up Date'], array_slice(array_column($fields, 'label'), 0, 5));
+        $populatedCount = count(array_filter($fields, fn ($field) => $field['value'] !== null));
+        $this->assertLessThan(count($fields), $populatedCount);
+        $this->assertSame(array_fill(0, count($fields) - $populatedCount, null), array_slice(array_column($fields, 'value'), $populatedCount));
         $this->getJson(route('lead-management.details', [$lead, 'section' => 'timeline', 'page' => 2]))
             ->assertOk()->assertJsonCount(2, 'items')->assertJsonPath('has_more', false);
     }
