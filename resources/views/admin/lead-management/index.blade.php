@@ -513,6 +513,23 @@ $(document).on('change', '.lead-field-select', async function () {
 
 const selectedLeadIds = new Set();
 
+$(document).on('click', '.deleteLeadBtn', function () {
+    const {id, url, name} = this.dataset;
+    confirmAdminAction({
+        url,
+        method: 'DELETE',
+        destructive: true,
+        title: 'Delete lead?',
+        text: 'Remove ' + (name || 'this lead') + ' from the lead listings?',
+        confirmButtonText: 'Delete lead',
+        reloadOnSuccess: false,
+        onSuccess: () => {
+            selectedLeadIds.delete(id);
+            $('#leads-table').DataTable().ajax.reload();
+        }
+    });
+});
+
 function renderLeadSelection(data, type, row) {
     if (type !== 'display') return '';
     return $('<input>', {

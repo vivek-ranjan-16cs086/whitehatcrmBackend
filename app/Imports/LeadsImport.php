@@ -22,7 +22,7 @@ class LeadsImport implements ToCollection, WithHeadingRow, SkipsEmptyRows
 
 			// Duplicate sirf phone hone par check karo
 			if ($phone !== '') {
-				$exists = Lead::where('phone', $phone)->exists();
+				$exists = Lead::matchingImportedPhone($phone)->exists();
 
 				if ($exists) {
 					throw new \Exception("Duplicate lead found at row " . ($index + 2));

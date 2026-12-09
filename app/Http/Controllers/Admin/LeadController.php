@@ -238,17 +238,10 @@ public function index(Request $request, LeadEnumOptions $enums)
         $sno = $start + 1;
 
         foreach ($records as $row) {
-            $encodedId = base64_encode($row->id);
-
             $assignedUserId   = $row->assignedUser?->id ?? '';
             $assignedUserName = $row->assignedUser?->name ?? '';
 
-            $action = "
-
-                <a href='javascript:void(0)' onclick=\"return myConfirm('leads/delete/{$encodedId}')\" class='btn btn-xs btn-danger'>
-                    <i class='bi-trash'></i>
-                </a>
-            ";
+            $action = $this->deleteButton($request->user(), $row);
 
             $statusBadge = match ($row->status) {
                 'new'       => "<span class='badge bg-success'>New</span>",
@@ -523,8 +516,6 @@ public function index(Request $request, LeadEnumOptions $enums)
 
 		foreach ($records as $row) {
 
-			$encodedId = base64_encode((string) $row->id);
-
 			$assignedUserId = $row->assignedUser?->id ?? '';
 			$assignedUserName = $row->assignedUser?->name ?? '';
 
@@ -540,14 +531,7 @@ public function index(Request $request, LeadEnumOptions $enums)
 					<i class='bi-eye'></i>
 				</button>
 
-				<a
-					href='javascript:void(0)'
-					onclick=\"return myConfirm('leads/delete/{$encodedId}')\"
-					class='btn btn-xs btn-danger'
-				>
-					<i class='bi-trash'></i>
-				</a>
-			";
+			".$this->deleteButton($user, $row);
 
 			// Status badge
 			$statusBadge = match ($row->status) {
@@ -701,6 +685,34 @@ public function index(Request $request, LeadEnumOptions $enums)
 		}
 	}
 	
+    private function deleteButton(User $user, Lead $lead): string
+    {
+        if (! $user->hasCrmPermission('delete.lead')
+            || (! $user->canViewAllLeads() && (string) $lead->assigned_to !== (string) $user->id)) {
+            return '';
+        }
+
+        $url = e(route('lead-management.destroy', $lead));
+        $name = e($lead->name);
+
+        return "<button type='button' class='btn btn-xs btn-danger deleteLeadBtn' data-id='{$lead->id}'
+                    data-url='{$url}' data-name='{$name}' title='Delete lead' aria-label='Delete lead {$name}'>
+                    <i class='bi-trash' aria-hidden='true'></i>
+                </button>";
+    }
+
+    public function destroy(Request $request, Lead $lead)
+    {
+        DB::transaction(function () use ($request, $lead) {
+            $lockedLead = Lead::query()->lockForUpdate()->findOrFail($lead->id);
+            $user = $request->user();
+            abort_if(! $user->canViewAllLeads() && (string) $lockedLead->assigned_to !== (string) $user->id, 404);
+            $lockedLead->delete();
+        });
+
+        return response()->json(['status' => true, 'message' => 'Lead deleted successfully.']);
+    }
+
     public function updateField(Request $request, LeadEnumOptions $enums)
     {
         $data = $request->validate([

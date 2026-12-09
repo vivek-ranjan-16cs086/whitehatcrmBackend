@@ -799,6 +799,7 @@ function isDataTableRequest(settings) {
                         confirmButtonColor: '#5146d8',
                         customClass: { popup: 'admin-swal-popup' }
                     }).then(() => {
+                        options.onSuccess?.(data);
                         if (options.reloadOnSuccess === false) {
                             return;
                         }

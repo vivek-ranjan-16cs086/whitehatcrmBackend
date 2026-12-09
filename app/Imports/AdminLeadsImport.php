@@ -96,7 +96,7 @@ class AdminLeadsImport extends DefaultValueBinder implements ToCollection, WithC
 
             $phone = trim((string) ($data['phone'] ?? ''));
             if ($phone !== '') {
-                $duplicate = Lead::where('phone', $phone)->first();
+                $duplicate = Lead::matchingImportedPhone($phone)->orderBy('id')->first();
                 if ($duplicate) {
                     $this->duplicateLeads[$rowNumber] = $duplicate;
 

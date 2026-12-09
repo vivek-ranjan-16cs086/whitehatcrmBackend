@@ -246,6 +246,39 @@ class LeadMutationAuthorizationTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_admin_can_soft_delete_one_lead_without_removing_another_with_the_same_phone(): void
+    {
+        $admin = $this->userWithPermissions('super-admin', []);
+        $original = Lead::create(['name' => 'Original', 'phone' => '9876543210']);
+        $duplicate = Lead::create(['name' => 'Duplicate', 'phone' => '9876543210']);
+        $url = route('lead-management.destroy', $duplicate);
+
+        $this->actingAs($admin)->getJson(route('lead-management.ajax-list'))
+            ->assertOk()->assertSee('deleteLeadBtn');
+        $this->get($url)->assertMethodNotAllowed();
+        $this->deleteJson($url)->assertOk()->assertJsonPath('status', true);
+        $this->assertSoftDeleted($duplicate);
+        $this->assertNotSoftDeleted($original);
+        $this->getJson(route('lead-management.ajax-list'))->assertOk()->assertJsonPath('recordsFiltered', 1);
+    }
+
+    public function test_delete_requires_permission_and_respects_lead_visibility(): void
+    {
+        $reader = $this->userWithPermissions('lead-reader', ['view.lead']);
+        $deleter = $this->userWithPermissions('lead-deleter', ['view.lead', 'delete.lead']);
+        $lead = Lead::create(['name' => 'Assigned lead', 'assigned_to' => $reader->id]);
+        $url = route('lead-management.destroy', $lead);
+
+        $this->actingAs($reader)->getJson(route('lead-management.ajax-list'))
+            ->assertOk()->assertDontSee('deleteLeadBtn');
+        $this->deleteJson($url)->assertForbidden();
+        $this->actingAs($deleter)->deleteJson($url)->assertNotFound();
+        $this->assertNotSoftDeleted($lead);
+        $lead->update(['assigned_to' => $deleter->id]);
+        $this->deleteJson($url)->assertOk();
+        $this->assertSoftDeleted($lead);
+    }
+
     private function userWithPermissions(string $roleName, array $permissionNames): User
     {
         app(PermissionRegistrar::class)->forgetCachedPermissions();

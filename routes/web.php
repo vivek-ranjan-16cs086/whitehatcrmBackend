@@ -67,6 +67,7 @@ Route::get('/admin/sidebar/menu', function (
 		});
 		
         Route::post('update-field', [LeadController::class, 'updateField'])->middleware('permission:edit.lead,web')->name('lead-management.update-field');
+        Route::delete('{lead}', [LeadController::class, 'destroy'])->middleware('permission:delete.lead,web')->name('lead-management.destroy');
         Route::post('assign', [LeadController::class, 'assign'])->middleware('super-admin')->name('lead-management.assign');
 		//POST METHOD 
 		Route::post('update', [LeadController::class, 'updateDetails'])

@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Query\Expression;
 
 class Lead extends Model
 {
@@ -21,6 +22,29 @@ class Lead extends Model
     public static function additionalPermissions(): array
     {
         return ['view_team'];
+    }
+
+    public function scopeMatchingImportedPhone(Builder $query, string $phone): Builder
+    {
+        $separators = [' ', '-', '(', ')', '.'];
+        $number = str_replace($separators, '', $phone);
+
+        if (! preg_match('/^\+?[0-9]+$/D', $number)) {
+            return $query->where('leads.phone', $phone);
+        }
+
+        $variants = [$number];
+        if (preg_match('/^(?:\+91|0091|91|0)?([6-9][0-9]{9})$/D', $number, $matches)) {
+            $mobile = $matches[1];
+            $variants = [$mobile, '+91'.$mobile, '91'.$mobile, '0091'.$mobile, '0'.$mobile];
+        }
+
+        $phoneColumn = 'leads.phone';
+        foreach ($separators as $separator) {
+            $phoneColumn = "REPLACE({$phoneColumn}, '{$separator}', '')";
+        }
+
+        return $query->whereIn(new Expression($phoneColumn), $variants);
     }
 
     public function scopeForLeadSource(Builder $query, string $source): Builder

@@ -322,12 +322,12 @@ class AdminManualLeadSourceTest extends TestCase
         $user = $this->userWithCreateLeadPermission();
         $existingLead = \App\Models\Lead::create([
             'name' => 'Existing lead',
-            'phone' => '1234567890',
+            'phone' => '+91 (95607) 83356',
         ]);
         $csv = UploadedFile::fake()->createWithContent(
             'leads.csv',
-            "name,phone\nNew lead,0987654321\nDuplicate existing lead,1234567890\n"
-                ."Duplicate uploaded lead,0987654321\nAnother new lead,0987654322\n"
+            "name,phone\nNew lead,9876543210\nDuplicate existing lead,9560783356\n"
+                ."Duplicate uploaded lead,0091-98765-43210\nAnother new lead,+1 9876543210\n"
         );
 
         $this->actingAs($user)
@@ -345,9 +345,9 @@ class AdminManualLeadSourceTest extends TestCase
             ->assertJsonPath('warnings.1.row', 4);
 
         $this->assertDatabaseCount('leads', 3);
-        $this->assertDatabaseHas('leads', ['name' => 'Existing lead', 'phone' => '1234567890']);
-        $this->assertDatabaseHas('leads', ['name' => 'New lead', 'phone' => '0987654321']);
-        $this->assertDatabaseHas('leads', ['name' => 'Another new lead', 'phone' => '0987654322']);
+        $this->assertDatabaseHas('leads', ['name' => 'Existing lead', 'phone' => '+91 (95607) 83356']);
+        $this->assertDatabaseHas('leads', ['name' => 'New lead', 'phone' => '9876543210']);
+        $this->assertDatabaseHas('leads', ['name' => 'Another new lead', 'phone' => '+1 9876543210']);
     }
 
     public function test_csv_template_has_the_import_headers(): void
@@ -413,18 +413,20 @@ class AdminManualLeadSourceTest extends TestCase
 
         $this->assertSame('yyyy-mm-dd hh:mm', $leads->getStyle('G2')->getNumberFormat()->getFormatCode());
         $this->assertSame('date', $leads->getDataValidation('G2')->getType());
-        $leads->fromArray(['Workbook lead', '0987654321', null, null, 'Follow Up', 'Cold'], null, 'A2');
+        $leads->fromArray(['Workbook lead', 9876543210, null, null, 'Follow Up', 'Cold'], null, 'A2');
         $leads->setCellValue('G2', Date::PHPToExcel(new \DateTimeImmutable('2026-11-26 16:45:00')));
         $leads->setCellValue('J2', 'Out Door Media');
         $leads->setCellValue('K2', 'Visit Done');
         $leads->setCellValue('N2', $selection);
+        $leads->fromArray(['Duplicate workbook lead', '+91 98765-43210'], null, 'A3');
         $upload = UploadedFile::fake()->create('leads.xlsx');
         (new Xlsx($workbook))->save($upload->getRealPath());
 
-        $this->postJson(route('lead-managment.import'), ['file' => $upload])->assertOk();
+        $this->postJson(route('lead-managment.import'), ['file' => $upload])->assertOk()
+            ->assertJsonPath('added', 1)->assertJsonPath('skipped_duplicates', 1);
         $this->assertDatabaseCount('leads', 1);
         $this->assertDatabaseHas('leads', [
-            'name' => 'Workbook lead', 'phone' => '0987654321', 'status' => 'follow_up',
+            'name' => 'Workbook lead', 'phone' => '9876543210', 'status' => 'follow_up',
             'type' => 'cold', 'source_website' => 'Out Door Media', 'visit_status' => 'visited',
             'follow_up_date' => '2026-11-26 16:45:00',
             'assigned_to' => $salesperson->id,
