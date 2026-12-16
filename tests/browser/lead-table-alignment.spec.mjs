@@ -23,7 +23,7 @@ test('scrolling table header aligns with body cells and uses matching selection 
             columns: [
                 {data: null, width: '36px', className: 'lead-selection-cell', orderable: false, render: renderLeadSelection},
                 {data: 'name'},
-                ...Array.from({length: 13}, (_, i) => ({data: null, render: () => i === 5 ? '<select style="width:240px"><option>Business Executive</option></select>' : 'Example value'})),
+                ...Array.from({length: 14}, (_, i) => ({data: null, render: () => i === 4 ? '<select style="width:240px"><option>Business Executive</option></select>' : 'Example value'})),
             ],
             drawCallback: syncLeadSelection,
         });
@@ -40,7 +40,7 @@ test('scrolling table header aligns with body cells and uses matching selection 
             cellAlign: getComputedStyle(cells[i]).textAlign,
         }));
     });
-    expect(layout).toHaveLength(15);
+    expect(layout).toHaveLength(16);
     for (const column of layout) {
         expect(Math.abs(column.headerLeft - column.cellLeft)).toBeLessThan(2);
         expect(Math.abs(column.headerWidth - column.cellWidth)).toBeLessThan(2);

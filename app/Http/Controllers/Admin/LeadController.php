@@ -139,7 +139,7 @@ public function index(Request $request, LeadEnumOptions $enums)
         'isSuperAdmin' => $request->user()->hasRole('super-admin', 'web'),
         'currentUser' => $request->user(),
         'assignmentUsers' => $request->user()->hasRole('super-admin', 'web')
-            ? User::with('roles')->orderBy('name')->orderBy('id')->get(['id', 'name'])->map(fn ($user) => [
+            ? User::with('roles')->where('enable', true)->orderBy('name')->orderBy('id')->get(['id', 'name'])->map(fn ($user) => [
                 'id' => $user->id,
                 'text' => $user->name.($user->roles->isNotEmpty() ? ' - '.$user->roles->pluck('name')->join(', ') : ''),
             ])->values()->all()
@@ -764,6 +764,63 @@ public function index(Request $request, LeadEnumOptions $enums)
         return response()->json(['success' => true, 'message' => 'Lead updated successfully.']);
     }
 
+    public function bulkTransfer(Request $request)
+    {
+        $data = $request->validate([
+            'lead_ids' => 'required|array|min:1',
+            'lead_ids.*' => 'required|integer|min:1|distinct',
+            'assigned_to' => 'required|integer|min:1',
+        ]);
+        $actor = $request->user();
+        [$recipient, $changed] = DB::transaction(function () use ($data, $actor) {
+            $recipient = User::where('enable', true)->lockForUpdate()->find($data['assigned_to']);
+            if (!$recipient) {
+                throw ValidationException::withMessages(['assigned_to' => 'Choose an enabled user.']);
+            }
+            $leads = Lead::with('assignedUser:id,name')->whereKey($data['lead_ids'])
+                ->orderBy('id')->lockForUpdate()->get();
+            if ($leads->count() !== count($data['lead_ids'])) {
+                throw ValidationException::withMessages(['lead_ids' => 'Some selected leads are no longer available. Refresh and select again.']);
+            }
+            $changed = 0;
+            foreach ($leads as $lead) {
+                if ((int) $lead->assigned_to === $recipient->id) {
+                    continue;
+                }
+                $this->transferOwnership($lead, $recipient, $actor);
+                $changed++;
+            }
+            return [$recipient, $changed];
+        }, 3);
+
+        if ($changed) {
+            try {
+                $this->notificationService->sendBulkAssignmentNotification($recipient, $changed);
+            } catch (\Throwable $error) {
+                report($error);
+            }
+        }
+        return response()->json(['success' => true, 'transferred' => $changed,
+            'unchanged' => count($data['lead_ids']) - $changed]);
+    }
+
+    private function transferOwnership(Lead $lead, ?User $recipient, User $actor): void
+    {
+        $previousName = $lead->assignedUser?->name ?? 'Unassigned';
+        $nextName = $recipient?->name ?? 'Unassigned';
+        $lead->assigned_to = $recipient?->id;
+        $lead->save();
+        \App\Models\LeadTimelineEvent::create([
+            'lead_id' => $lead->id,
+            'user_id' => $actor->id,
+            'user_name' => $actor->name,
+            'user_role' => $actor->getRoleNames()->first(),
+            'event_type' => 'TRANSFER',
+            'message' => "Lead transferred from {$previousName} to {$nextName}",
+            'assigned_to_user_id' => $recipient?->id,
+        ]);
+    }
+
     public function assign(Request $request, NotificationService $notificationService)
     {
         $data = $request->validate([
@@ -777,19 +834,8 @@ public function index(Request $request, LeadEnumOptions $enums)
             if ((string) $previousId === (string) $nextId) {
                 return [$lead, false];
             }
-            $previousName = User::find($previousId)?->name ?? 'Unassigned';
-            $nextName = User::find($nextId)?->name ?? 'Unassigned';
-            $lead->assigned_to = $nextId;
-            $lead->save();
-            \App\Models\LeadTimelineEvent::create([
-                'lead_id' => $lead->id,
-                'user_id' => $request->user()->id,
-                'user_name' => $request->user()->name,
-                'user_role' => $request->user()->getRoleNames()->first(),
-                'event_type' => 'TRANSFER',
-                'message' => "Lead transferred from {$previousName} to {$nextName}",
-                'assigned_to_user_id' => $nextId,
-            ]);
+            $this->transferOwnership($lead, $nextId ? User::findOrFail($nextId) : null, $request->user());
+            $lead->unsetRelation('assignedUser');
             return [$lead, true];
         });
         if ($changed && $lead->assigned_to) {

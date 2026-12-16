@@ -21,6 +21,38 @@ class LeadAssignmentTest extends TestCase
         return $user;
     }
 
+    public function test_bulk_transfer_preserves_fields_and_skips_existing_owner(): void
+    {
+        $admin = $this->admin();
+        $owner = User::factory()->create();
+        $first = Lead::create(['name' => 'One', 'assigned_to' => $admin->id, 'status' => 'booked']);
+        $second = Lead::create(['name' => 'Two']);
+        $third = Lead::create(['name' => 'Three', 'assigned_to' => $owner->id]);
+        $this->actingAs($admin)->get(route('lead-management.index'))->assertSee('Transfer selected leads');
+        $this->postJson(route('lead-management.bulk-transfer'), [
+            'lead_ids' => [$first->id, $second->id, $third->id], 'assigned_to' => $owner->id,
+        ])->assertOk()->assertJsonPath('transferred', 2)->assertJsonPath('unchanged', 1);
+        $this->assertSame('booked', $first->fresh()->status);
+        $this->assertSame(3, Lead::where('assigned_to', $owner->id)->count());
+        $this->assertDatabaseCount('lead_timeline_events', 2);
+        $this->assertDatabaseHas('notifications', ['user_id' => $owner->id, 'type' => 'LEADS_TRANSFERRED']);
+    }
+
+    public function test_bulk_transfer_rejects_unauthorized_stale_or_disabled_destinations(): void
+    {
+        $owner = User::factory()->create();
+        $lead = Lead::create(['name' => 'One']);
+        $url = route('lead-management.bulk-transfer');
+        $data = ['lead_ids' => [$lead->id], 'assigned_to' => $owner->id];
+        $this->actingAs($owner)->postJson($url, $data)->assertForbidden();
+        $this->actingAs($this->admin());
+        $this->postJson($url, ['lead_ids' => [$lead->id, 99999]] + $data)->assertUnprocessable();
+        $owner->update(['enable' => false]);
+        $this->postJson($url, $data)->assertUnprocessable();
+        $this->assertNull($lead->fresh()->assigned_to);
+        $this->assertDatabaseCount('lead_timeline_events', 0);
+    }
+
     public function test_superadmin_can_assign_reassign_and_unassign_without_changing_other_fields(): void
     {
         $admin = $this->admin();

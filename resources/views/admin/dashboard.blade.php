@@ -24,8 +24,9 @@
         <div class="dashboard-lead-metrics">
             @foreach([
                 ['total', 'Total Leads', $dashboardTotalLeads, 'users', 'All leads in your pipeline'],
-                ['active', 'Active Leads', $activeLeads, 'activity', 'New, active and follow-up leads'],
+                ['active', 'Active Leads', $activeLeads, 'activity', 'Leads marked active'],
                 ['follow-ups', 'Follow-ups', $followUpLeads, 'calendar-clock', 'Leads awaiting follow-up'],
+                ['expired-follow-ups', 'Expired Follow-ups', $leadCounts->get('follow_up_expired', 0), 'clock', 'Follow-ups past their deadline'],
                 ['booked', 'Bookings', $bookedLeads, 'badge-check', 'Successfully booked leads'],
             ] as [$view, $label, $count, $icon, $caption])
             <a href="{{ route('lead-management.index') }}" data-dashboard-lead-view="{{ $view }}" class="dashboard-metric card">

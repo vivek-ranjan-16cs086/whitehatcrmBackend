@@ -22,6 +22,23 @@ class TeamManagementTest extends TestCase
         return $admin;
     }
 
+    public function test_saved_project_inventory_and_team_project_picker(): void
+    {
+        $admin = $this->admin();
+        $this->get(route('admin.teams.index'))->assertSee('Create a project first');
+        $this->post(route('admin.projects.store'), [
+            'name' => 'Example Heights', 'email' => 'project@example.test', 'phone' => '1234567890',
+            'enable' => 1, 'inventory' => '4 BHK', 'address' => 'Example Road',
+        ])->assertSessionHasNoErrors()->assertRedirect();
+        $project = Project::sole();
+        $this->assertSame('4 BHK', $project->inventory);
+        $this->get(route('admin.teams.index'))->assertSee('<option value="'.$project->id.'">Example Heights</option>', false);
+        $this->post(route('admin.teams.store'), [
+            'name' => 'Sales & Support', 'project_id' => $project->id, 'team_lead_id' => $admin->id,
+        ])->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertTrue(Team::sole()->project->is($project));
+    }
+
     public function test_teams_can_be_created_searched_updated_and_deleted(): void
     {
         $admin = $this->admin();

@@ -69,6 +69,7 @@ Route::get('/admin/sidebar/menu', function (
         Route::post('update-field', [LeadController::class, 'updateField'])->middleware('permission:edit.lead,web')->name('lead-management.update-field');
         Route::delete('{lead}', [LeadController::class, 'destroy'])->middleware('permission:delete.lead,web')->name('lead-management.destroy');
         Route::post('assign', [LeadController::class, 'assign'])->middleware('super-admin')->name('lead-management.assign');
+        Route::post('bulk-transfer', [LeadController::class, 'bulkTransfer'])->middleware('super-admin')->name('lead-management.bulk-transfer');
 		//POST METHOD 
 		Route::post('update', [LeadController::class, 'updateDetails'])
 			->middleware('permission:edit.lead,web')
@@ -87,7 +88,7 @@ Route::get('/admin/sidebar/menu', function (
 	 
 	//project management
 	
-	Route::prefix('projects')->group(function () {
+	Route::prefix('projects')->middleware('role:super-admin,web')->group(function () {
 		Route::get('/', [ProjectController::class, 'index'])->name('admin.projects.index');
 		Route::get('/ajax', [ProjectController::class, 'ajaxList'])->name('admin.projects.ajax');
 		Route::post('/', [ProjectController::class, 'store'])->name('admin.projects.store');

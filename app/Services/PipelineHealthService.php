@@ -32,7 +32,7 @@ class PipelineHealthService
 
         $activeLeads = (clone $activeQuery)->count();
 
-        $unassigned = (clone $activeQuery)
+        $unassigned = (clone $query)
             ->whereNull('assigned_to')
             ->count();
 

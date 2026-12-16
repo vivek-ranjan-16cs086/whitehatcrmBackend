@@ -33,12 +33,13 @@ Route::prefix('v1')->group(function () {
         Route::post('/sidebar', [ApiController::class, 'getSidebar']);
 
 		Route::post('/store-device-token', [AuthController::class, 'storeDeviceId']);
+		Route::get('heartbeat', [ApiController::class, 'presence']);
 		Route::post('heartbeat', [ApiController::class, 'heartbeat']);  
 		
 		
 		//routes for projects
-		Route::prefix('projects')->group(function () {
-			Route::get('/', [ProjectController::class, 'getProjects']);
+		Route::get('projects', [ProjectController::class, 'getProjects']);
+		Route::prefix('projects')->middleware('super-admin')->group(function () {
 			Route::post('/', [ProjectController::class, 'storeProject']);
 			Route::get('{id}', [ProjectController::class, 'showProject']);
 			Route::patch('{id}', [ProjectController::class, 'updateProject']);

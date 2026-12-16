@@ -102,7 +102,7 @@ class TargetController extends BaseController
 		}
 
 		// Check if target already exists for same user & week
-		$alreadyExists = Target::where('user_id', auth()->id())
+		$alreadyExists = Target::where('user_id', auth()->id())->where('project_id', $request->project_id)
 			->whereDate('start_day', $startDay->toDateString())
 			->whereDate('end_day', $endDay->toDateString())
 			->exists();

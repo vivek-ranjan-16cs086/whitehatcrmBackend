@@ -168,8 +168,12 @@
 					<tbody></tbody>
 				</table>
 			</div>
-            <div class="d-flex align-items-center gap-2 mt-2">
+            <div class="d-flex flex-wrap align-items-center gap-2 mt-2 sticky-bottom bg-body p-2">
                 <span id="leadSelectionCount" class="small text-muted" role="status" aria-live="polite">0 selected</span>
+                @if($isSuperAdmin)
+                    <button id="transferSelectedLeads" data-url="{{ route('lead-management.bulk-transfer') }}"
+                        type="button" class="btn btn-primary btn-sm" hidden>Transfer selected leads</button>
+                @endif
                 <button id="clearLeadSelection" type="button" class="btn btn-link btn-sm" hidden>Clear selection</button>
             </div>
 		</div>
@@ -552,7 +556,49 @@ function syncLeadSelection() {
     });
     $('#leadSelectionCount').text(selectedLeadIds.size + ' selected');
     $('#clearLeadSelection').prop('hidden', selectedLeadIds.size === 0);
+    $('#transferSelectedLeads').prop('hidden', selectedLeadIds.size === 0);
 }
+
+$(document).on('click', '#transferSelectedLeads', async function () {
+    const ids = Array.from(selectedLeadIds);
+    if (!ids.length || !canAssignLeadsInline) return;
+    this.disabled = true;
+    try {
+        const picker = document.createElement('select');
+        picker.className = 'form-select';
+        picker.setAttribute('aria-label', 'New lead owner');
+        picker.add(new Option('Select new owner', ''));
+        leadAssignmentUsers.forEach(user => picker.add(new Option(user.text + ' (#' + user.id + ')', user.id)));
+        const choice = await Swal.fire({
+            title: 'Transfer ' + ids.length + (ids.length === 1 ? ' lead?' : ' leads?'),
+            html: picker, showCancelButton: true, confirmButtonText: 'Transfer',
+            preConfirm: () => {
+                if (!picker.value) {
+                    Swal.showValidationMessage('Select an owner to continue.');
+                    return false;
+                }
+                return picker.value;
+            }
+        });
+        if (!choice.isConfirmed) return;
+        const result = await $.ajax({
+            url: this.dataset.url, type: 'POST', contentType: 'application/json', dataType: 'json',
+            headers: { 'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content') },
+            data: JSON.stringify({ lead_ids: ids, assigned_to: choice.value })
+        });
+        if (!result.success) throw new Error();
+        ids.forEach(id => selectedLeadIds.delete(id));
+        syncLeadSelection();
+        $('#leads-table').DataTable().ajax.reload(null, false);
+        await Swal.fire({ icon: 'success', title: 'Transfer complete',
+            text: result.transferred + ' transferred, ' + result.unchanged + ' already assigned to this owner.' });
+    } catch (error) {
+        await Swal.fire({ icon: 'error', title: 'Transfer failed',
+            text: error.status === 422 ? error.responseJSON?.message : 'Check the current owners and try again.' });
+    } finally {
+        this.disabled = false;
+    }
+});
 
 $(document).on('change', '.lead-row-select', function () {
     if (this.checked) selectedLeadIds.add(this.value);

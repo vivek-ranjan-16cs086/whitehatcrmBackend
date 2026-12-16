@@ -3,6 +3,36 @@ import {readFileSync} from 'node:fs';
 
 test.use({channel: 'chrome'});
 
+test('transfer confirms the owner and submits checked leads across pages', async ({page}) => {
+    const view = readFileSync('resources/views/admin/lead-management/index.blade.php', 'utf8');
+    const script = view.slice(view.indexOf('const selectedLeadIds'), view.indexOf('let currentLeadView'));
+    await page.setContent('<table id="leads-table"><tbody></tbody></table><button hidden id="transferSelectedLeads" data-url="/transfer">Transfer selected leads</button>');
+    await page.addScriptTag({path: 'public/admin/libraries/js/jquery-3.7.1.min.js'});
+    await page.addScriptTag({path: 'public/admin/libraries/js/sweetalert2@11.js'});
+    await page.addScriptTag({content: script});
+    await page.evaluate(() => {
+        window.canAssignLeadsInline = true;
+        window.leadAssignmentUsers = [{id: 7, text: 'Sales'}];
+        $.ajax = async options => {
+            window.requestBody = JSON.parse(options.data);
+            return {success: true, transferred: 2, unchanged: 0};
+        };
+        $.fn.DataTable = () => ({ajax: {reload() {}}});
+    });
+    for (const id of [12, 15]) {
+        await page.evaluate(id => {
+            $('tbody').html('<tr><td>' + renderLeadSelection(null, 'display', {lead_id: id}) + '</td></tr>');
+        }, id);
+        await page.locator('.lead-row-select').check();
+    }
+    await page.locator('#transferSelectedLeads').click();
+    await page.getByLabel('New lead owner').selectOption('7');
+    await page.locator('.swal2-confirm').click();
+    await expect(page.locator('.swal2-title')).toHaveText('Transfer complete');
+    expect(await page.evaluate(() => window.requestBody)).toEqual({lead_ids: ['12', '15'], assigned_to: '7'});
+    await expect(page.locator('#transferSelectedLeads')).toBeHidden();
+});
+
 test('row selection, page selection, pagination and clear keep the header and count in sync', async ({page}) => {
     const view = readFileSync('resources/views/admin/lead-management/index.blade.php', 'utf8');
     const script = view.slice(view.indexOf('const selectedLeadIds'), view.indexOf('let currentLeadView'));

@@ -25,7 +25,8 @@ class ProjectController extends BaseController
     {
         return response()->json([
             'status' => true,
-            'data' => Project::latest()->get()
+            'data' => Project::latest()->when(!auth()->user()->hasRole('super-admin', 'web'),
+                fn ($query) => $query->where('enable', true)->select('id', 'name', 'enable'))->get()
         ]);
     }
 

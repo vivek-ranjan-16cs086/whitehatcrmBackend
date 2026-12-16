@@ -13,6 +13,7 @@ use App\Models\LeadTimelineEvent;
 use App\Models\User;
 use App\Models\SubResponse;
 use Carbon\Carbon;
+use App\Services\DashboardMetrics;
 use App\Services\LeadEnumOptions;
 use App\Services\LeadService;
 use App\Http\Resources\LeadResource;
@@ -678,6 +679,7 @@ class LeadController extends BaseController
 				? 'sometimes|nullable|integer|exists:users,id'
 				: 'exclude',
 			'follow_up_date' => 'nullable|date',
+            'project_id' => 'nullable|exists:projects,id',
 
 			'visit_status' => ['nullable', 'string', app(LeadEnumOptions::class)->rule('visit_status')],
 			'visit_date' => 'nullable|date',
@@ -857,6 +859,7 @@ class LeadController extends BaseController
 
 				$leadQuery = Lead::whereBetween('visit_date', [$start, $end])
 					->where('assigned_to', $target->user_id)
+                    ->where('project_id', $target->project_id)
 					->whereNotNull('visit_date');
 
 				$completed = (clone $leadQuery)
@@ -957,7 +960,8 @@ class LeadController extends BaseController
 				$end   = Carbon::parse($target->end_day)->endOfDay();
 
 				$leadQuery = Lead::whereBetween('created_at', [$start, $end])
-					->where('assigned_to', $target->user_id);
+					->where('assigned_to', $target->user_id)
+                    ->where('project_id', $target->project_id);
 
 				$done = (clone $leadQuery)
 					->where('status', 'booked')
@@ -1137,257 +1141,32 @@ class LeadController extends BaseController
 
 
 	//pipeline health
-	public function pipelineHealth()
-	{
-		try {
-			$user = auth()->user();
+	public function pipelineHealth(\App\Services\PipelineHealthService $pipeline)
+    {
+        return response()->json([
+            'status' => true,
+            'message' => 'Pipeline health fetched successfully',
+            'data' => $pipeline->getMetrics(auth()->user()),
+        ]);
+    }
 
-			// query
-			$baseQuery = Lead::query();
+    //dashboard card
+    public function dashboardCards(DashboardMetrics $metrics): JsonResponse
+    {
+        $user = auth()->user();
+        $summary = $metrics->forUser($user, now());
+        $cards = array_column($summary['cards'], 'value', 'key');
+        $cards['unassigned_leads'] ??= 0;
 
-			if (!$user->canViewAllLeads()) {
-				$baseQuery->where('assigned_to', $user->id);
-			}
+        // Older clients display average pending and completed follow-ups per agent.
+        $agents = $user->canViewAllLeads()
+            ? Lead::whereNotNull('assigned_to')->distinct()->count('assigned_to')
+            : 1;
+        $followUps = collect($summary['follow_up_counts'])->whereIn('status', ['follow_up', 'follow_up_complete']);
+        $cards['followup_percentage'] = $agents ? round($followUps->sum('count') / $agents) : 0;
 
-			// pipeline
-			$totalPipelineCount = (clone $baseQuery)->count();
-
-			// closed lead
-			$totalClosed = (clone $baseQuery)
-				->where('status', 'booked')
-				->count();
-
-			// active leads
-			$activeLeadsQuery = (clone $baseQuery)->whereIn('status', [
-				'new', 'active', 'follow_up'
-			]);
-
-			$totalActiveLeads = (clone $activeLeadsQuery)->count();
-
-			// results
-			if ($totalPipelineCount == 0) {
-				return response()->json([
-					"status" => true,
-					"data" => [
-						"pipeline_health" => 0,
-						"at_risk_leads" => 0,
-						"breakdown" => [
-							"overdue_followups" => 0,
-							"no_followup" => 0,
-							"stale_leads" => 0
-						]
-					]
-				]);
-			}
-
-			// follow
-			$withFollowUp = (clone $activeLeadsQuery)
-				->whereNotNull('follow_up_date')
-				->count();
-
-			$followUpHealth = $totalActiveLeads > 0
-				? ($withFollowUp / $totalActiveLeads) * 100
-				: 0;
-
-			// conversion
-			$conversion = $totalPipelineCount > 0
-				? ($totalClosed / $totalPipelineCount) * 100
-				: 0;
-
-			// score
-			$freshLeads = (clone $activeLeadsQuery)
-				->where('created_at', '>=', Carbon::now()->subDays(3))
-				->count();
-
-			$agingScore = $totalActiveLeads > 0
-				? ($freshLeads / $totalActiveLeads) * 100
-				: 0;
-
-			//score
-			$activityScore = 70;
-			$velocityScore = 50;
-
-			//pipeline
-			$pipelineHealth = round(
-				($conversion * 0.25) +
-				($followUpHealth * 0.25) +
-				($activityScore * 0.20) +
-				($agingScore * 0.15) +
-				($velocityScore * 0.15)
-			);
-
-			// risk lead
-
-			// Overdue followups
-			$overdueFollowups = (clone $activeLeadsQuery)
-				->whereNotNull('follow_up_date')
-				->where('follow_up_date', '<', Carbon::now())
-				->count();
-
-			// No followup
-			$noFollowup = (clone $activeLeadsQuery)
-				->whereNull('follow_up_date')
-				->count();
-
-			$staleLeads = (clone $baseQuery)
-				->forFollowUpMonitor('stale', Carbon::now())
-				->count();
-
-			$atRiskLeads =  $noFollowup;
-
-			// response
-			return response()->json([
-				"status" => true,
-				"message" => "Pipeline health fetched successfully",
-				"data" => [
-					"pipeline_health" => $pipelineHealth,
-					"at_risk_leads" => $atRiskLeads,
-					"breakdown" => [
-						"overdue_followups" => $overdueFollowups,
-						"no_followup" => $noFollowup,
-						"stale_leads" => $staleLeads
-					]
-				]
-			]);
-
-		} catch (\Exception $e) {
-			return response()->json([
-				"status" => false,
-				"message" => $e->getMessage()
-			], 500);
-		}
-	}
-	
-	//dashboard card
-	public function dashboardCards()
-	{
-		try {
-			$user = auth()->user();
-			$today = Carbon::now();
-
-			$canViewTeam = $user->canViewAllLeads();
-			$users = $canViewTeam
-				? User::whereIn('id', Lead::whereNotNull('assigned_to')
-					->distinct()
-					->pluck('assigned_to'))
-					->get()
-				: collect([$user]);
-
-			$data = [];
-
-			foreach ($users as $u) {
-
-				//performance ranking
-				$totalLeads = Lead::where('assigned_to', $u->id)->count();
-
-				$converted = Lead::where('assigned_to', $u->id)
-					->where('status', 'booked')
-					->count();
-
-				// followup ranking
-				$totalFollowUps = Lead::where('assigned_to', $u->id)
-					->whereIn('status', ['follow_up', 'follow_up_complete'])
-					->count();
-
-				$data[] = [
-					'total_leads' => $totalLeads,
-					'converted' => $converted,
-					'followups' => $totalFollowUps
-				];
-			}
-
-			$totalLeadsAll = collect($data)->sum('total_leads');
-			$totalConvertedAll = collect($data)->sum('converted');
-
-			$avgConversion = $totalLeadsAll > 0
-				? round(($totalConvertedAll / $totalLeadsAll) * 100)
-				: 0;
-
-			//ranking
-			$totalFollowups = collect($data)->sum('followups');
-			$totalAgents = count($data);
-
-			$avgPerAgent = $totalAgents > 0
-				? round($totalFollowups / $totalAgents)
-				: 0;
-
-			// data
-
-			$leadQuery = Lead::query();
-
-			if (!$canViewTeam) {
-				$leadQuery->where('assigned_to', $user->id);
-			}
-
-			$leads = $leadQuery->get();
-
-			$totalLeads = $leads->count();
-
-			$activeLeads = $leads->whereIn('status', [
-				'new', 'active', 'follow_up'
-			])->count();
-
-			$followups = $leads->whereIn('status', [
-				'follow_up'
-			])->count(); 
-			
-            $bookedLeads = $leads->where('status', 'booked')->count();
-			$expiredLeads = $leads->where('status', 'follow_up_expired')->count();
-			
-			// target
-			$target = Target::where('status', 'active')
-				->when(!$canViewTeam, function ($q) use ($user) {
-					$q->where('user_id', $user->id);
-				})
-				->whereDate('start_day', '<=', $today)
-				->whereDate('end_day', '>=', $today)
-				->first(); 
-
-			$start = $target ? Carbon::parse($target->start_day)->startOfDay() : null;
-			$end   = $target ? Carbon::parse($target->end_day)->endOfDay() : null;
-
-			$visitAchieved = 0;
-			$bookingAchieved = 0;
-
-			if ($target) {
-				$visitAchieved = Lead::whereBetween('visit_date', [$start, $end])
-					->where('assigned_to', $target->user_id ?? $user->id)
-					->where('visit_status', 'visited')
-					->count();
-
-				$bookingAchieved = Lead::whereBetween('created_at', [$start, $end])
-					->where('assigned_to', $target->user_id ?? $user->id)
-					->where('status', 'booked')
-					->count();
-			}
-			
-			$unassignedLeads = Lead::query();
-			$unassignedLeads = $unassignedLeads->whereNull('assigned_to');
-			$unassignedLeads = $unassignedLeads->count();
-			return response()->json([
-				'status' => true,
-				'data' => [
-
-					'total_leads' => $totalLeads,
-					'active_leads' => $activeLeads,
-					'followups' => $followups,
-					'performance_percentage' => $avgConversion,
-					'followup_percentage' => $avgPerAgent,
-					'unassigned_leads' => $unassignedLeads,
-					'weekly_visit_target' => $visitAchieved,
-					'weekly_booking_target' => $bookingAchieved,
-					'booked_leads' => $bookedLeads,
-					'expired_leads' => $expiredLeads,
-				]
-			]);
-
-		} catch (\Exception $e) {
-			return response()->json([
-				'status' => false,
-				'message' => $e->getMessage()
-			], 500);
-		}
-	} 
+        return response()->json(['status' => true, 'data' => $cards]);
+    }
 
     //followup leads
     public function getFollowUp(Request $request, LeadEnumOptions $options): JsonResponse
@@ -1453,7 +1232,7 @@ class LeadController extends BaseController
 	
 	public function getDueFollowUpLeads(Request $request): JsonResponse
 	{
-		$input = $request->validate(['notification_id' => 'sometimes|required|integer|min:1']);
+		$input = $request->validate(['window_hours' => 'sometimes|in:12', 'notification_id' => 'sometimes|required|integer|min:1']);
 		$userId = $request->user()->id;
 
 		if (isset($input['notification_id'])) {
@@ -1463,7 +1242,7 @@ class LeadController extends BaseController
 			$query = Lead::dueForFollowUpReminder($notification->created_at);
 		} else {
 			$from = now()->toImmutable();
-			$query = Lead::dueForFollowUp($from, $from->addMinutes(30));
+			$query = Lead::dueForFollowUp($from, isset($input['window_hours']) ? $from->addHours(12) : $from->addMinutes(30));
 		}
 
 		$leads = $query->where('assigned_to', $userId)

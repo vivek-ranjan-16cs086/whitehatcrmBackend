@@ -49,6 +49,16 @@ class User extends Authenticatable implements JWTSubject
      *
      * @return array<string, string>
      */
+    public function calls()
+    {
+        return $this->hasMany(LeadTimelineEvent::class)->where('event_type', 'CALL');
+    }
+
+    public function isOnline(): bool
+    {
+        return $this->enable && $this->last_seen_at && $this->last_seen_at->gt(now()->subMinutes(2));
+    }
+
     protected function casts(): array
     {
         return [

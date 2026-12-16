@@ -355,7 +355,13 @@
     // DOCUMENT READY
     // =========================================================
 
-    $(document).ready(function () {
+    function userActivity(row) {
+    return '<small class="d-block text-muted">' + (row.online ? 'Online' : 'Offline') +
+        ' | Last seen ' + (row.seen || 'Never') + '<br>Last call ' + (row.last_call || 'Never') +
+        ' | Attempts ' + row.attempts + '</small>';
+}
+
+$(document).ready(function () {
 
         loadAjaxList();
         $('#employeeSearch').on('input', function () {
@@ -992,7 +998,7 @@ complete: function() {
                     else avatar.textContent = (row.name || '?').charAt(0).toUpperCase();
                     return avatar.outerHTML;
                 }},
-                {data: 'name', render: $.fn.dataTable.render.text()},
+                {data: 'name', render: (data, type, row) => $.fn.dataTable.render.text().display(data) + userActivity(row)},
                 {data: 'username', defaultContent: '', render: $.fn.dataTable.render.text()},
                 {data: 'project', defaultContent: '-', orderable: false, render: $.fn.dataTable.render.text()},
                 {data: 'email', render: $.fn.dataTable.render.text()},
@@ -1031,6 +1037,7 @@ complete: function() {
 
                                     <small class="text-muted">
                                         @${row.username ?? ''}
+                                        ${userActivity(row)}
                                     </small>
 
                                 </div>

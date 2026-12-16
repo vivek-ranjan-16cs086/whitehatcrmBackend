@@ -13,6 +13,7 @@ use Illuminate\Http\JsonResponse;
 use App\Services\UserService;
 use App\Http\Resources\UserResource; 
 use App\Models\Notification;
+use App\Models\Lead;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Artisan;
 
@@ -39,15 +40,16 @@ class ApiController extends BaseController
             }
 
             if ($user->hasCrmPermission('view.lead')) {
-                $menus[] = 'Follow-ups';
+                $menus[] = 'Follow-up Monitor';
                 $menus[] = 'Leads Management';
                 $menus[] = 'Target';
             }
 
-            if ($user->hasCrmPermission('edit.lead')) {
+            if ($user->hasRole('super-admin', 'web')) {
                 $menus[] = 'Project Management';
             }
 
+            $menus[] = 'Team Chat';
             $menus[] = 'Privacy Policy';
             $menus[] = 'Logout';
 
@@ -163,9 +165,15 @@ class ApiController extends BaseController
 	public function getUser($id): JsonResponse
     {
         try {
-            $user = User::with('roles')->find($id);
+            $viewer = request()->user();
+            $user = User::with(['roles', 'project:id,name'])->withCount('calls')->withMax('calls', 'created_at')
+                ->when(!$viewer->hasRole('super-admin', 'web'), fn ($q) => $q->whereKey($viewer->id))
+                ->find($id);
+            if (!$user) {
+                return response()->json(['message' => 'User not found'], 404);
+            }
 
-            $userData = [
+            $userData = (new UserResource($user))->resolve() + [
                 'id' => $user->id,
 				'name' => $user->name,
                 'email' => $user->email,
@@ -268,7 +276,7 @@ class ApiController extends BaseController
 			$perPage = 10;
 
 			$user = $request->user('api');
-			$query = $this->userService->getUsers($request)->where('enable', 1);
+			$query = $this->userService->getUsers($request)->where('enable', 1)->withCount('calls')->withMax('calls', 'created_at');
 			if (! $user->hasRole('super-admin', 'web')) {
 				$query->whereKey($user->id);
 			}
@@ -461,14 +469,30 @@ class ApiController extends BaseController
 		]);
 	}
 	
-	public function heartbeat(Request $request) 
-	{
-		$user = auth()->user();
-		$user->last_seen_at = now();
-		$user->save();
+	public function presence(Request $request): JsonResponse
+    {
+        abort_unless($request->user()->hasRole('super-admin', 'web'), 403);
 
-		return response()->json([
-			'success' => true,
-		]);
-	}
+        return response()->json(['data' => User::get(['id', 'enable', 'last_seen_at'])->map(fn ($user) => [
+            'id' => $user->id,
+            'last_seen_at' => $user->last_seen_at,
+            'is_online' => $user->isOnline(),
+        ])]);
+    }
+
+    public function heartbeat(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $now = now()->toImmutable();
+        $user->last_seen_at = $now;
+        $user->save();
+
+        // Foreground fallback for devices without push permission.
+        $reminders = $user->enable && $user->hasCrmPermission('view.lead')
+            ? Lead::dueForFollowUpReminder($now)->where('assigned_to', $user->id)
+                ->orderBy('follow_up_date')->get(['id', 'name', 'follow_up_date'])
+            : [];
+
+        return response()->json(['success' => true, 'reminders' => $reminders]);
+    }
 }

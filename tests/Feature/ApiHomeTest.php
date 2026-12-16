@@ -53,12 +53,15 @@ class ApiHomeTest extends TestCase
 
         $cards = array_column($response->json('data.cards'), 'value', 'key');
         $this->assertSame(2, $cards['total_leads']);
+        $this->assertSame(2, array_sum(array_column($response->json('data.distribution'), 'count')));
+        $this->getJson('/api/v1/due_followup_leads?window_hours=12', ['Authorization' => 'Bearer '.JWTAuth::fromUser($sales)])
+            ->assertOk()->assertJsonCount(1, 'data.leads')->assertJsonPath('data.leads.0.name', 'My follow-up');
         $this->getJson('/api/v1/leads', ['Authorization' => 'Bearer '.JWTAuth::fromUser($sales)])
             ->assertOk()
             ->assertJsonPath('data.total_leads', $cards['total_leads']);
-        $this->assertSame(2, $cards['followups']);
+        $this->assertSame(1, $cards['followups']);
         $this->assertArrayNotHasKey('unassigned_leads', $cards);
-        $this->assertArrayNotHasKey('expired_leads', $cards);
+        $this->assertSame(0, $cards['expired_leads']);
     }
 
     public function test_super_admin_home_can_see_team_metrics_and_aggregates_weekly_targets(): void
@@ -71,7 +74,7 @@ class ApiHomeTest extends TestCase
                 'start_day' => now()->toDateString(), 'end_day' => now()->addDays(6)->toDateString(),
             ]);
             Lead::create([
-                'name' => 'Booking', 'assigned_to' => $agent->id, 'status' => 'booked',
+                'name' => 'Booking', 'project_id' => $project->id, 'assigned_to' => $agent->id, 'status' => 'booked',
                 'visit_date' => now()->toDateString(), 'visit_status' => 'visited',
             ]);
         }
@@ -92,10 +95,14 @@ class ApiHomeTest extends TestCase
         $cards = array_column($response->json('data.cards'), 'value', 'key');
         $this->assertSame(5, $cards['total_leads']);
         $this->assertSame(2, $cards['unassigned_leads']);
-        $this->assertSame(1, $cards['followups']);
+        $this->assertSame(0, $cards['followups']);
         $this->assertSame(1, $cards['expired_leads']);
         $this->assertSame(2, $cards['weekly_visit_target']);
         $this->assertSame(2, $cards['weekly_booking_target']);
+        Lead::create(['name' => 'Other project', 'assigned_to' => $agent->id, 'status' => 'booked']);
+        $this->actingAs($admin, 'api')->getJson('/api/v1/counts')->assertOk()
+            ->assertJsonPath('data.booked_leads', 3)
+            ->assertJsonPath('data.weekly_booking_target', 2);
     }
 
     public function test_custom_team_viewer_gets_team_scope_from_permissions(): void
@@ -106,6 +113,51 @@ class ApiHomeTest extends TestCase
         $this->homeFor($manager)->assertOk()
             ->assertJsonPath('data.scope', 'team')
             ->assertJsonPath('data.user.roles', ['manager']);
+    }
+
+    public function test_presence_and_call_history_are_scoped_to_the_employee(): void
+    {
+        $this->freezeTime();
+        $admin = $this->viewer('super-admin');
+        $lead = Lead::create(['name' => 'Test', 'assigned_to' => $admin->id]);
+        foreach (['CALL', 'CALL', 'NOTE'] as $type) {
+            \App\Models\LeadTimelineEvent::create([
+                'user_id' => $admin->id, 'lead_id' => $lead->id, 'event_type' => $type,
+            ]);
+        }
+        $lead->update(['status' => 'follow_up', 'follow_up_date' => now()->addMinutes(20)]);
+        $this->actingAs($admin->refresh(), 'api')->postJson('/api/v1/heartbeat')->assertOk()
+            ->assertJsonPath('reminders.0.id', $lead->id);
+        $this->getJson('/api/v1/heartbeat')->assertOk()->assertJsonPath('data.0.is_online', true);
+        $this->getJson('/api/v1/users/'.$admin->id)->assertOk()
+            ->assertJsonPath('data.call_attempts', 2)
+            ->assertJsonPath('data.last_call_at', now()->startOfSecond()->toIso8601String());
+        $this->travel(3)->minutes();
+        $this->getJson('/api/v1/heartbeat')->assertJsonPath('data.0.is_online', false);
+    }
+
+    public function test_sales_can_select_projects_without_managing_them(): void
+    {
+        $sales = $this->viewer('sales');
+        Project::create(['name' => 'Sample', 'email' => 'project@example.test', 'phone' => '1234567890']);
+        $this->actingAs($sales, 'api')->getJson('/api/v1/projects')->assertOk()
+            ->assertJsonPath('data.0.name', 'Sample')->assertJsonMissingPath('data.0.email');
+        $this->postJson('/api/v1/projects')->assertForbidden();
+        $this->getJson('/api/v1/heartbeat')->assertForbidden();
+        $this->actingAs($sales, 'web')->get(route('admin.projects.index'))->assertForbidden();
+    }
+
+    public function test_profile_returns_assigned_project_and_can_clear_optional_fields(): void
+    {
+        $user = $this->viewer('sales');
+        $project = Project::create(['name' => 'Sample', 'email' => 'sample@example.test', 'phone' => '1234567890']);
+        $user->update(['project_id' => $project->id, 'address' => 'Old address']);
+        $this->actingAs($user, 'api')->postJson('/api/v1/update-profile', [
+            'address' => '', 'alternate_phone' => '+911234567890', 'project_id' => null,
+        ])->assertOk()->assertJsonPath('data.address', null)
+            ->assertJsonPath('data.project_name', 'Sample')
+            ->assertJsonPath('data.alternate_phone', '+911234567890');
+        $this->postJson('/api/v1/update-profile', ['date_of_birth' => 'bad'])->assertUnprocessable();
     }
 
     private function viewer(string $name): User

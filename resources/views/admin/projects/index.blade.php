@@ -281,16 +281,16 @@ $(function () {
             },
             error: function(xhr) {
                 btn.prop('disabled', false).text('Save Project');
-                let errors = xhr.responseJSON.errors;
+                const errors = xhr.status === 422 && xhr.responseJSON?.errors;
                 let errorMsg = 'An error occurred. Please try again.';
                 if(errors) {
-                    errorMsg = Object.values(errors).map(err => err[0]).join('<br>');
-                } else if(xhr.responseJSON.message) {
-                    errorMsg = xhr.responseJSON.message;
+                    errorMsg = Object.values(errors).map(err => err[0]).join(' ');
+                } else if (xhr.status >= 500) {
+                    errorMsg = 'Could not save the project. Ask an administrator to check the database migrations and server logs.';
                 }
                 Swal.fire({
                     title: 'Error!',
-                    html: errorMsg,
+                    text: errorMsg,
                     icon: 'error'
                 });
             }

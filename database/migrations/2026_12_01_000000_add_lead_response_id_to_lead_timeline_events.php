@@ -8,6 +8,10 @@ return new class extends Migration
 {
     public function up(): void
     {
+        if (Schema::hasColumn('lead_timeline_events', 'lead_response_id')) {
+            return;
+        }
+
         Schema::table('lead_timeline_events', function (Blueprint $table) {
             $table->foreignId('lead_response_id')->nullable()->constrained()->nullOnDelete();
         });

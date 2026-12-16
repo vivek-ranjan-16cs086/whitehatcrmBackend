@@ -77,7 +77,7 @@ class SidebarService
             ];
         }
 
-        if ($user->hasCrmPermission('edit.lead')) {
+        if ($user->hasRole('super-admin', 'web')) {
             $menus[] = [
                 'label' => 'Project Management',
                 'icon' => 'building-2',

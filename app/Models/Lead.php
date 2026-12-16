@@ -171,6 +171,7 @@ class Lead extends Model
         */
 
         'source_submitted_at',
+        'project_id',
     ];
 
 

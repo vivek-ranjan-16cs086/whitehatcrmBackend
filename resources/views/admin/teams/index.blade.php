@@ -17,9 +17,13 @@
                 <p>Manage project assignments and team leads.</p>
             </div>
         </div>
+        @if($projects->isEmpty())
+        <a class="btn btn-light" href="{{ route('admin.projects.index') }}">Create a project first</a>
+        @else
         <button type="button" class="btn btn-light" id="addTeamButton" data-bs-toggle="modal" data-bs-target="#teamModal">
             <i class="bi bi-plus-lg me-1" aria-hidden="true"></i> Add Team
         </button>
+        @endif
     </header>
 
     <div class="team-directory-toolbar">
@@ -75,6 +79,8 @@
             <h2>{{ $search !== '' ? 'No teams found' : 'No teams yet' }}</h2>
             @if($search !== '')
                 <p>Try a different team name, project, or team lead.</p>
+            @elseif($projects->isEmpty())
+                <p>Save a project in Project Management before adding your first team.</p>
             @else
                 <button type="button" class="btn btn-primary btn-sm mt-2" data-bs-toggle="modal" data-bs-target="#teamModal">Add Team</button>
             @endif

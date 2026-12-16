@@ -18,6 +18,18 @@ class NotificationService
         $this->firebase = $firebase;
     }
 
+    public function sendBulkAssignmentNotification(User $recipient, int $count): void
+    {
+        $title = 'Lead transfer';
+        $message = $count === 1 ? 'One lead was assigned to you.' : "{$count} leads were assigned to you.";
+        $payload = ['type' => 'LEADS_TRANSFERRED', 'count' => (string) $count];
+        Notification::create([
+            'user_id' => $recipient->id, 'title' => $title, 'message' => $message,
+            'type' => $payload['type'], 'data' => $payload,
+        ]);
+        $this->firebase->sendToUser($recipient, $title, $message, $payload);
+    }
+
     public function sendLeadAssignedNotification($userId, $lead)
     {
         $user = User::find($userId);

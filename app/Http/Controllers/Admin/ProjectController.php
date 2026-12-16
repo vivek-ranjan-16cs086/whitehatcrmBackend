@@ -117,7 +117,7 @@ class ProjectController extends Controller
      */
     public function store(Request $request, LeadEnumOptions $enums)
     {
-        $request->validate([
+        $data = $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|email|max:255',
             'phone' => 'required|string|max:20',
@@ -126,7 +126,7 @@ class ProjectController extends Controller
             'inventory' => ['nullable', 'string', $enums->rule('inventory')],
         ]);
 
-        Project::create($request->all());
+        Project::create($data);
 
         if ($request->ajax()) {
             return response()->json([
@@ -150,7 +150,7 @@ class ProjectController extends Controller
      */
     public function update(Request $request, Project $project, LeadEnumOptions $enums)
     {
-        $request->validate([
+        $data = $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|email|max:255',
             'phone' => 'required|string|max:20',
@@ -159,7 +159,7 @@ class ProjectController extends Controller
             'inventory' => ['nullable', 'string', Rule::in([...$enums->values('inventory'), $project->getRawOriginal('inventory')])],
         ]);
 
-        $project->update($request->all());
+        $project->update($data);
 
         if ($request->ajax()) {
             return response()->json([

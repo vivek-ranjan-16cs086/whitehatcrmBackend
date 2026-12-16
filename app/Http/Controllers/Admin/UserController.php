@@ -53,7 +53,7 @@ class UserController extends Controller
 			}
 
 			// PAGINATION
-			$records = $query->skip($start)->take($length ?: 10)->get();
+			$records = $query->withCount('calls')->withMax('calls', 'created_at')->skip($start)->take($length ?: 10)->get();
 
 			$data = [];
 			$sno = $start + 1;
@@ -70,6 +70,10 @@ class UserController extends Controller
 					'username' => $user->username,
 					'email'    => $user->email,
                     'phone' => $user->phone,
+                    'online' => $user->isOnline(),
+                    'seen' => $user->last_seen_at?->format('d M Y H:i'),
+                    'last_call' => $user->calls_max_created_at,
+                    'attempts' => $user->calls_count,
                     'project' => $user->project?->name,
                     'image' => $user->profile_pic ? \Illuminate\Support\Facades\Storage::disk('public')->url($user->profile_pic) : null,
 					'role'     => $roleName,

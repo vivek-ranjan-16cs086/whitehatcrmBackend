@@ -35,7 +35,7 @@ class AuthController extends BaseController
 				);
 			}
 
-			$user = Auth::guard('api')->user()->load('roles'); 
+			$user = Auth::guard('api')->user()->load(['roles', 'project:id,name']);
 
 			return $this->sendResponse('Successfully signed in', [
 				'access_token' => $token,
@@ -82,7 +82,7 @@ class AuthController extends BaseController
     
             $user = Auth::guard('api')
                 ->user()
-                ->load('roles');
+                ->load(['roles', 'project:id,name']);
     
             return $this->sendResponse(
                 'Successfully signed in',
@@ -160,7 +160,7 @@ class AuthController extends BaseController
 	
 	public function user(): JsonResponse
 	{
-		$user = auth('api')->user()->load('roles'); //important
+		$user = auth('api')->user()->load(['roles', 'project:id,name']); //important
 
 		return $this->sendResponse('User data', new UserResource($user));
 	}
@@ -285,9 +285,9 @@ class AuthController extends BaseController
     {
         try {
             $request->validate([
-                'name' => 'nullable|string|max:255',
-                'phone' => 'nullable|string|max:10',
-                'alternate_phone' => 'nullable|string|max:10',
+                'name' => 'sometimes|required|string|max:255',
+                'phone' => 'nullable|string|max:30',
+                'alternate_phone' => 'nullable|string|max:30',
                 'date_of_birth' => 'nullable|date',
                 'address' => 'nullable|string|max:500',
                 'profile_pic' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:2048',
@@ -304,11 +304,6 @@ class AuthController extends BaseController
                 'address'
             ]);
 
-            //null values removal
-            $updateData = array_filter($updateData, function ($value) {
-                return !is_null($value) && $value !== '';
-            });
-
             // Profile pic upload
             if ($request->hasFile('profile_pic')) {
                 if ($user->profile_pic && file_exists(public_path('storage/' . $user->profile_pic))) {
@@ -324,20 +319,13 @@ class AuthController extends BaseController
                 $user->update($updateData);
             }
 
-            // fresh data
-            $user->refresh();
+            $user->refresh()->load(['roles', 'project:id,name']);
+            $profile = (new UserResource($user))->resolve($request);
+            $profile['profile_pic'] = $user->profile_pic ? url('storage/' . $user->profile_pic) : null;
 
-            return $this->sendResponse('Profile updated successfully', [
-                'id' => $user->id,
-                'name' => $user->name ?? 'Not provided',
-                'email' => $user->email ?? 'Not provided',
-                'phone' => $user->phone ?? 'Not provided',
-                'profile_pic' => $user->profile_pic ? url('storage/' . $user->profile_pic) : 'Not provided',
-                'alternate_phone' => $user->alternate_phone ?? 'Not provided',
-                'date_of_birth' => $user->date_of_birth ?? 'Not provided',
-                'address' => $user->address ?? 'Not provided',
-            ]);
-
+            return $this->sendResponse('Profile updated successfully', $profile);
+        } catch (ValidationException $exception) {
+            throw $exception;
         } catch (\Exception $e) {
             return $this->sendError('Something went wrong', $e->getMessage(), 500);
         }

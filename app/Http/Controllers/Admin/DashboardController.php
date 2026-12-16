@@ -70,9 +70,7 @@ class DashboardController extends Controller
 
         $dashboardTotalLeads = $leadCounts->sum();
 
-        $activeLeads = collect([
-            'new', 'active', 'follow_up'
-        ])->sum(fn ($status) => $leadCounts->get($status, 0));
+        $activeLeads = $leadCounts->get('active', 0);
 
         $followUpLeads = $leadCounts->get('follow_up', 0);
 

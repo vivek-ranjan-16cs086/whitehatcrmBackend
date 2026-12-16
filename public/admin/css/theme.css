@@ -100,6 +100,7 @@ body.dashboard-page { background: #f8fafb; color: #172033; }
 .dashboard-team-summary a { display: grid; gap: 4px; text-decoration: none; }
 .dashboard-team-summary strong { color: #172033; font-size: 20px; font-weight: 700; }
 .dashboard-team-summary span { color: #64748b; font-size: 11px; }
+.dashboard-lead-metrics > :last-child:nth-child(odd) { grid-column: 1 / -1; }
 .dashboard-lead-metrics { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 20px; }
 .dashboard-metric { padding: 20px; text-decoration: none; color: #172033; transition: border-color .2s,box-shadow .2s; }
 .dashboard-metric:hover { border-color: #cbd5e1; color: #172033; box-shadow: 0 4px 18px rgb(15 23 42 / 4%); }
