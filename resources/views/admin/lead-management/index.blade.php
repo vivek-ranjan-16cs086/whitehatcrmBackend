@@ -404,7 +404,7 @@ $(document).on('change', '.lead-assignee-select', async function () {
             icon: 'warning',
             title: next ? 'Assign this lead?' : 'Unassign this lead?',
             text: next
-                ? 'This lead will be assigned to ' + nextName + '. The previous owner will lose access unless their permissions allow it.'
+                ? nextName + ' will receive an active lead with a fresh timeline. Previous follow-ups and visits will be reset. Super-admins retain the history.'
                 : 'This lead will become unassigned. The previous owner will lose access unless their permissions allow it.',
             showCancelButton: true,
             focusCancel: true,
@@ -572,6 +572,7 @@ $(document).on('click', '#transferSelectedLeads', async function () {
         const choice = await Swal.fire({
             title: 'Transfer ' + ids.length + (ids.length === 1 ? ' lead?' : ' leads?'),
             html: picker, showCancelButton: true, confirmButtonText: 'Transfer',
+            footer: 'Transferred leads become active with a fresh timeline. Previous follow-ups and visits will be reset.',
             preConfirm: () => {
                 if (!picker.value) {
                     Swal.showValidationMessage('Select an owner to continue.');

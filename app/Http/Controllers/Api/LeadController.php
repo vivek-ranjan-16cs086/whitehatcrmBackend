@@ -276,29 +276,7 @@ class LeadController extends BaseController
 			
 			$oldAssignedUserId = $lead->assigned_to;
             $assignedUserId = $validated['assigned_to'] ?? null;
-			$oldAssignedUser = User::find($oldAssignedUserId);
-			$oldAssignedUserName = $oldAssignedUser?->name ?? 'Unknown';
-
-			$assignedUser = User::find($assignedUserId);
-			$assignedUserName = $assignedUser?->name ?? 'Unknown';
-
-			// Assign
-			$lead->assigned_to = $request->assigned_to; 
-
-			// update status when lead is assigned
-			$lead->status = 'active';
-            $lead->updated_by = auth()->id();
-			$lead->save();
-			
-			LeadTimelineEvent::create([
-				'lead_id' => $lead->id,
-				'user_id' => auth()->id(),
-				'user_name' => auth()->user()->name,
-				'user_role' => auth()->user()->getRoleNames()->first(),
-				'event_type' => 'TRANSFER',
-				'message' => 'Lead assigned to ' . $assignedUserName,
-				'assigned_to_user_id' => $assignedUserId,
-			]);
+            $lead->transferTo(User::findOrFail($assignedUserId), auth()->user());
 			
 			// If assignment changed → send notification
 			if (!empty($assignedUserId) && (string)$oldAssignedUserId !== (string)$assignedUserId) {  
@@ -630,8 +608,8 @@ class LeadController extends BaseController
 		try {
 			$user = auth('api')->user();
 
-			$leadQuery = Lead::with(['leadResponses' => function ($q) {
-				$q->latest()->take(2);
+            $leadQuery = Lead::with(['leadResponses' => function ($q) use ($user) {
+                $q->visibleTo($user)->latest()->take(2);
 			}])->whereKey($id);
 
 			// Restrict users without team-wide edit access to their assigned leads.
@@ -741,8 +719,7 @@ class LeadController extends BaseController
 			if (!$user->hasRole('super-admin', 'web') && (string) $assignedUserId !== (string) $user->id) {
 				return response()->json(['status' => false, 'message' => 'You may only assign leads to yourself.'], 403);
 			}
-			$assignedUser = User::find($assignedUserId);
-            $assignedUserName = $assignedUser?->name ?? 'Unknown';
+            $assignedUser = User::findOrFail($assignedUserId);
 
 			// Get leads
 			$leads = Lead::whereIn('id', $leadIds)->get();
@@ -761,24 +738,7 @@ class LeadController extends BaseController
 
 			foreach ($leads as $lead) {
 				$oldAssignedUserId = $lead->assigned_to;
-				$oldAssignedUser = User::find($oldAssignedUserId);
-                $oldAssignedUserName = $oldAssignedUser?->name ?? 'Unknown';
-
-				// Update lead
-				$lead->assigned_to = $assignedUserId;
-				$lead->status = 'active';
-				$lead->updated_by = $user->id;
-				$lead->save();
-                
-				LeadTimelineEvent::create([
-					'lead_id' => $lead->id,
-					'user_id' => $user->id,
-					'user_name' => $user->name,
-					'user_role' => $user->getRoleNames()->first(),
-					'event_type' => 'TRANSFER',
-					'message' => 'Lead transferred from ' . $oldAssignedUserName . ' to ' . $assignedUserName,
-					'assigned_to_user_id' => $assignedUserId,
-				]);
+                $lead->transferTo($assignedUser, $user);
 				$updatedLeads[] = $lead;
 
 				// Send notification only if changed
@@ -1248,7 +1208,7 @@ class LeadController extends BaseController
 		$leads = $query->where('assigned_to', $userId)
 			->with([
 				'assignedUser', 'project', 'createdBy', 'updatedBy', 'subResponse.response',
-				'leadResponses' => fn ($responses) => $responses->with('user')->latest()->take(2),
+                'leadResponses' => fn ($responses) => $responses->visibleTo($request->user())->with('user')->latest()->take(2),
 			])
 			->orderBy('follow_up_date')
 			->orderBy('id')

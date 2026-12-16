@@ -92,6 +92,7 @@
                 </div>
 
                 <div class="modal-body">
+                    <div id="targetError" class="alert alert-danger" role="alert" hidden></div>
                     <div class="row g-3">
                         <div class="col-md-6">
                             <label class="form-label fw-medium" for="user_id">Salesman <span class="text-danger">*</span></label>
@@ -215,7 +216,9 @@ function loadTargetTable() {
         ],
 		
 		pageLength: 20,
-        lengthMenu: [10, 25, 50, 100],
+        lengthMenu: [10, 20, 25, 50, 100],
+        orderCellsTop: true,
+        language: { emptyTable: 'No targets yet. Click Add Target to assign one.' },
 
         order: [[6, 'desc']], 
 
@@ -239,7 +242,7 @@ $(document).ready(function() {
     $('.dt-filter').on('keyup change', function () {
         clearTimeout(dtTimer);
         dtTimer = setTimeout(function() {
-            $('#targetsTable').DataTable().ajax.reload(null, false);
+            $('#targetsTable').DataTable().ajax.reload();
         }, 500);
     });
 });
@@ -250,6 +253,7 @@ $(function(){
 
 // Reset form validations
 function resetValidation() {
+    $('#targetError').prop('hidden', true).text('');
     $('#targetForm').removeClass('was-validated');
     $('.is-invalid').removeClass('is-invalid');
 }
@@ -285,7 +289,7 @@ $(document).on('click','.btn-edit-target',function(){
     $('#end_day').val($(this).data('end_day'));
     $('#status').val($(this).data('status') || 'active');
 
-    $('#targetForm').attr('action','/targets/'+id);
+    $('#targetForm').attr('action', @json(route('admin.targets.update', '__id__')).replace('__id__', id));
     $('#targetModal').modal('show');
 });
 
@@ -294,6 +298,7 @@ $('#targetForm').submit(function(e){
     e.preventDefault();
 
     let form = $(this);
+    resetValidation();
     
     // HTML5 native validation fallback config
     if (!form[0].checkValidity()) {
@@ -309,6 +314,7 @@ $('#targetForm').submit(function(e){
     $.ajax({
         url: form.attr('action'),
         type:'POST',
+        dataType: 'json',
         data: form.serialize(),
         success: function(res){
             btn.prop('disabled', false).text(originalText);
@@ -319,7 +325,11 @@ $('#targetForm').submit(function(e){
         },
         error: function(xhr){
             btn.prop('disabled', false).text(originalText);
-            
+            const errors = xhr.status === 422 && xhr.responseJSON?.errors;
+            const message = errors ? Object.values(errors).flat().join(' ')
+                : xhr.status === 419 ? 'Your session expired. Refresh the page and sign in again.'
+                : 'Could not save the target. Please try again.';
+            $('#targetError').text(message).prop('hidden', false);
         }
     });
 });
@@ -328,7 +338,7 @@ $('#targetForm').submit(function(e){
 $(document).on('click','.btn-delete-target',function(){
     let id=$(this).data('id');
     confirmAdminAction({
-        url: `{{ url('/admin/targets') }}/${encodeURIComponent(id)}`,
+        url: @json(route('admin.targets.destroy', '__id__')).replace('__id__', id),
         method: 'DELETE',
         title: 'Delete this target?',
         text: 'This action cannot be undone.',

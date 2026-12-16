@@ -7,6 +7,28 @@ use Illuminate\Database\Eloquent\Model;
 
 class LeadResponse extends Model
 {
+    public function scopeVisibleTo($query, User $user)
+    {
+        if ($user->hasRole('super-admin', 'web')) {
+            return $query;
+        }
+
+        // Event IDs disambiguate responses and transfers recorded in the same second.
+        return $query->where('lead_responses.user_id', $user->id)
+            ->whereNotExists(function ($transfers) {
+                $transfers->selectRaw('1')->from('lead_timeline_events as transfers')
+                    ->whereColumn('transfers.lead_id', 'lead_responses.lead_id')
+                    ->where('transfers.event_type', 'TRANSFER')
+                    ->whereColumn('transfers.created_at', '>=', 'lead_responses.created_at')
+                    ->whereNotExists(function ($events) {
+                        $events->selectRaw('1')->from('lead_timeline_events as activity')
+                            ->whereColumn('activity.lead_id', 'lead_responses.lead_id')
+                            ->whereColumn('activity.lead_response_id', 'lead_responses.id')
+                            ->whereColumn('activity.id', '>', 'transfers.id');
+                    });
+            });
+    }
+
 	use HasFactory;
 	
 	 protected $fillable = [

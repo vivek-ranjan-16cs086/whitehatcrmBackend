@@ -15,7 +15,8 @@ class Target extends Model
         'site_visited',
         'site_visited_done',
         'start_day',
-        'end_day'
+        'end_day',
+        'status',
     ];
 
     public function user()

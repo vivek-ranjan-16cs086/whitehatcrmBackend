@@ -19,6 +19,42 @@ class Lead extends Model
     use HasFactory;
     use SoftDeletes;
 
+    public function transferTo(?User $recipient, User $actor): void
+    {
+        $previous = $this->getRawOriginal('assigned_to');
+        if ((string) $previous === (string) $recipient?->id) {
+            return;
+        }
+
+        $this->getConnection()->transaction(function () use ($recipient, $actor, $previous) {
+            $from = User::find($previous)?->name ?? 'Unassigned';
+            $to = $recipient?->name ?? 'Unassigned';
+            $this->assigned_to = $recipient?->id;
+            $this->updated_by = $actor->id;
+            if ($recipient) {
+                $this->status = 'active';
+                $this->deactivate_reason = null;
+                // Keep scheduling changes entered alongside a first assignment.
+                if ($previous || !$this->isDirty('follow_up_date')) {
+                    $this->follow_up_date = null;
+                }
+                if ($previous || !$this->isDirty(['visit_status', 'visit_date'])) {
+                    $this->visit_status = 'not_scheduled';
+                    $this->visit_date = null;
+                }
+                $this->sub_response_id = null;
+            }
+            $this->save();
+            $this->unsetRelation('assignedUser');
+            LeadTimelineEvent::create([
+                'lead_id' => $this->id, 'user_id' => $actor->id, 'user_name' => $actor->name,
+                'user_role' => $actor->getRoleNames()->first(), 'event_type' => 'TRANSFER',
+                'message' => $previous ? "Lead transferred from {$from} to {$to}" : "Lead assigned to {$to}",
+                'assigned_to_user_id' => $recipient?->id,
+            ]);
+        });
+    }
+
     public static function additionalPermissions(): array
     {
         return ['view_team'];

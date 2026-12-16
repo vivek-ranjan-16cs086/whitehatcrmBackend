@@ -15,6 +15,34 @@ class LeadDetailsTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_returning_owner_only_sees_current_assignment_activity(): void
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole(Role::findOrCreate('super-admin', 'web'));
+        $owner = User::factory()->create();
+        $owner->givePermissionTo(Permission::findOrCreate('view.lead', 'web'));
+        $lead = Lead::create(['name' => 'Buyer', 'assigned_to' => $owner->id, 'status' => 'follow_up',
+            'follow_up_date' => now()->addDay(), 'visit_date' => now()->addWeek(), 'visit_status' => 'visited']);
+        $this->freezeTime();
+        foreach (['old', 'current'] as $note) {
+            $response = LeadResponse::create(['lead_id' => $lead->id, 'user_id' => $owner->id, 'note' => $note]);
+            LeadTimelineEvent::create(['lead_id' => $lead->id, 'user_id' => $owner->id,
+                'lead_response_id' => $response->id, 'event_type' => 'CALL', 'message' => $note]);
+            if ($note === 'old') {
+                $lead->transferTo($admin, $admin);
+                $lead->transferTo($owner, $admin);
+            }
+        }
+        $this->assertDatabaseHas('leads', ['id' => $lead->id, 'status' => 'active',
+            'follow_up_date' => null, 'visit_date' => null, 'visit_status' => 'not_scheduled']);
+        $url = route('lead-management.details', $lead);
+        $this->actingAs($owner)->getJson($url)->assertOk()->assertJsonPath('sections.timeline.total', 2)
+            ->assertJsonPath('sections.responses.total', 1)->assertJsonPath('sections.calls.total', 1)
+            ->assertJsonFragment(['message' => 'current'])->assertJsonMissing(['message' => 'old']);
+        $this->actingAs($admin)->getJson($url)->assertOk()->assertJsonPath('sections.timeline.total', 4)
+            ->assertJsonPath('sections.responses.total', 2)->assertJsonFragment(['message' => 'old']);
+    }
+
     public function test_admin_edit_records_transfers_and_preserves_owner_when_omitted(): void
     {
         $this->mock(\App\Services\NotificationService::class)->shouldIgnoreMissing();

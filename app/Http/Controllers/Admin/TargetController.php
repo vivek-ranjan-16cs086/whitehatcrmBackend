@@ -192,12 +192,9 @@ class TargetController extends Controller
         ]);
     }
 
-    /**
-     * Store (AJAX)
-     */
-    public function store(Request $request)
+    private function targetData(Request $request): array
     {
-        $request->validate([
+        $data = $request->validate([
             'user_id' => 'required|exists:users,id',
             'project_id' => 'required|exists:projects,id',
             'booking_set' => 'required|integer|min:0',
@@ -209,7 +206,15 @@ class TargetController extends Controller
             'status' => 'required|in:active,completed,pending'
         ]);
 
-        Target::create($request->all());
+        $data['booking_done'] ??= 0;
+        $data['site_visited_done'] ??= 0;
+
+        return $data;
+    }
+
+    public function store(Request $request)
+    {
+        Target::create($this->targetData($request));
 
         return response()->json([
             'status' => true,
@@ -222,19 +227,7 @@ class TargetController extends Controller
      */
     public function update(Request $request, Target $target)
     {
-        $request->validate([
-            'user_id' => 'required|exists:users,id',
-            'project_id' => 'required|exists:projects,id',
-            'booking_set' => 'required|integer|min:0',
-            'booking_done' => 'nullable|integer|min:0',
-            'site_visited' => 'required|integer|min:0',
-            'site_visited_done' => 'nullable|integer|min:0',
-            'start_day' => 'required|date',
-            'end_day' => 'required|date|after_or_equal:start_day',
-            'status' => 'required|in:active,completed,pending'
-        ]);
-
-        $target->update($request->all());
+        $target->update($this->targetData($request));
 
         return response()->json([
             'status' => true,

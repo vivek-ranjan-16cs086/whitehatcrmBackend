@@ -8,6 +8,25 @@ use Illuminate\Database\Eloquent\Model;
 
 class LeadTimelineEvent extends Model
 {
+    public function scopeVisibleTo($query, User $user, int $leadId)
+    {
+        $query->where('lead_id', $leadId);
+        if ($user->hasRole('super-admin', 'web')) {
+            return $query;
+        }
+
+        $latest = self::where('lead_id', $leadId)->where('event_type', 'TRANSFER')->max('id');
+        return $query->where(function ($events) use ($user, $latest) {
+            $events->where(function ($own) use ($user, $latest) {
+                $own->where('user_id', $user->id)->where('id', '>', $latest ?? 0);
+            });
+            if ($latest) {
+                $events->orWhere(fn ($assignment) => $assignment->whereKey($latest)
+                    ->where('assigned_to_user_id', $user->id));
+            }
+        });
+    }
+
     protected $fillable = [
         'lead_id',
         'lead_response_id',

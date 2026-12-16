@@ -787,7 +787,7 @@ public function index(Request $request, LeadEnumOptions $enums)
                 if ((int) $lead->assigned_to === $recipient->id) {
                     continue;
                 }
-                $this->transferOwnership($lead, $recipient, $actor);
+                $lead->transferTo($recipient, $actor);
                 $changed++;
             }
             return [$recipient, $changed];
@@ -804,23 +804,6 @@ public function index(Request $request, LeadEnumOptions $enums)
             'unchanged' => count($data['lead_ids']) - $changed]);
     }
 
-    private function transferOwnership(Lead $lead, ?User $recipient, User $actor): void
-    {
-        $previousName = $lead->assignedUser?->name ?? 'Unassigned';
-        $nextName = $recipient?->name ?? 'Unassigned';
-        $lead->assigned_to = $recipient?->id;
-        $lead->save();
-        \App\Models\LeadTimelineEvent::create([
-            'lead_id' => $lead->id,
-            'user_id' => $actor->id,
-            'user_name' => $actor->name,
-            'user_role' => $actor->getRoleNames()->first(),
-            'event_type' => 'TRANSFER',
-            'message' => "Lead transferred from {$previousName} to {$nextName}",
-            'assigned_to_user_id' => $recipient?->id,
-        ]);
-    }
-
     public function assign(Request $request, NotificationService $notificationService)
     {
         $data = $request->validate([
@@ -834,8 +817,7 @@ public function index(Request $request, LeadEnumOptions $enums)
             if ((string) $previousId === (string) $nextId) {
                 return [$lead, false];
             }
-            $this->transferOwnership($lead, $nextId ? User::findOrFail($nextId) : null, $request->user());
-            $lead->unsetRelation('assignedUser');
+            $lead->transferTo($nextId ? User::findOrFail($nextId) : null, $request->user());
             return [$lead, true];
         });
         if ($changed && $lead->assigned_to) {
@@ -935,21 +917,11 @@ public function index(Request $request, LeadEnumOptions $enums)
 			}
 
             if (!$isDeactive) $lead->deactivate_reason = null;
-            $lead->assigned_to = $assignedUserId;
-
-            DB::transaction(function () use ($lead, $oldAssignedUserId, $assignedUserId, $user) {
+            if ((string) $oldAssignedUserId !== (string) $assignedUserId) {
+                $lead->transferTo($assignedUserId ? User::findOrFail($assignedUserId) : null, $user);
+            } else {
                 $lead->save();
-                if ((string) $oldAssignedUserId !== (string) $assignedUserId) {
-                    $oldName = User::find($oldAssignedUserId)?->name ?? 'Unassigned';
-                    $newName = User::find($assignedUserId)?->name ?? 'Unassigned';
-                    \App\Models\LeadTimelineEvent::create([
-                        'lead_id' => $lead->id, 'user_id' => $user->id, 'user_name' => $user->name,
-                        'user_role' => $user->getRoleNames()->first(), 'event_type' => 'TRANSFER',
-                        'message' => "Lead transferred from {$oldName} to {$newName}",
-                        'assigned_to_user_id' => $assignedUserId,
-                    ]);
-                }
-            });
+            }
 
             
             // ASSIGNMENT NOTIFICATION

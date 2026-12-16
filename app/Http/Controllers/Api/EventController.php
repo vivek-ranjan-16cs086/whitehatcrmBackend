@@ -52,13 +52,10 @@ class EventController extends Controller
 	{
 		$user = auth()->user();
 		$this->ensureLeadAccessible($leadId, $user);
-		$events = LeadTimelineEvent::where('lead_id', $leadId)
+        $events = LeadTimelineEvent::visibleTo($user, $leadId)
 			->where('event_type', '!=', 'CALL')
 			->where(fn ($query) => $query->where('event_type', 'COMMENT')->orWhereNotNull('lead_response_id'))
-			->with('leadResponse')
-			->when(!$user->hasRole('super-admin', 'web'), function ($query) use ($user) {
-				$query->where('user_id', $user->id);
-			})
+            ->with(['leadResponse' => fn ($query) => $query->visibleTo($user)])
 			->latest()
 			->get();
 
@@ -79,51 +76,16 @@ class EventController extends Controller
 	public function getTimeline($leadId)
 	{
 		$user = auth()->user();
-		$lead = Lead::find($leadId);
-		abort_unless($lead, 404);
+        $this->ensureLeadAccessible($leadId, $user);
+        $events = LeadTimelineEvent::visibleTo($user, $leadId)->latest()->orderByDesc('id')->get();
 
-		$isSuperAdmin = $user->hasRole('super-admin', 'web');
-		$eventsQuery = LeadTimelineEvent::where('lead_id', $leadId);
-
-		if (!$isSuperAdmin) {
-			$transferEvents = (clone $eventsQuery)
-				->where('event_type', 'TRANSFER')
-				->orderBy('id')
-				->get(['id', 'assigned_to_user_id']);
-			$userAssignments = $transferEvents
-				->where('assigned_to_user_id', $user->id)
-				->values();
-			$isCurrentAssignee = (string) $lead->assigned_to === (string) $user->id;
-
-			abort_unless(
-				$isCurrentAssignee || $userAssignments->isNotEmpty() || $user->canViewAllLeads(),
-				404
-			);
-
-			if ($userAssignments->isNotEmpty()) {
-				$eventsQuery->where(function ($query) use ($user, $userAssignments, $transferEvents) {
-					foreach ($userAssignments as $assignment) {
-						$nextTransfer = $transferEvents->first(
-							fn ($event) => $event->id > $assignment->id
-						);
-
-						$query->orWhere(function ($period) use ($user, $assignment, $nextTransfer) {
-							$period->where(function ($periodEvents) use ($assignment, $nextTransfer, $user) {
-								$periodEvents->where('id', '>=', $assignment->id)
-									->when($nextTransfer, function ($periodEvents, $nextTransfer) {
-										$periodEvents->where('id', '<', $nextTransfer->id);
-									})
-									->where('user_id', $user->id);
-							})->orWhere('id', $assignment->id);
-						});
-					}
-				});
-			} else {
-				$eventsQuery->where('user_id', $user->id);
-			}
-		}
-
-		$events = $eventsQuery->latest()->get();
+        if (!$user->hasRole('super-admin', 'web')) {
+            foreach ($events->where('event_type', 'TRANSFER') as $assignment) {
+                $assignment->message = 'Lead assigned to '.$user->name;
+                $assignment->user_name = 'System';
+                $assignment->user_role = null;
+            }
+        }
 
 		return response()->json([
 			'data' => $events->map(fn($event) => $this->timelineTransform($event))
@@ -192,7 +154,7 @@ class EventController extends Controller
     public function getFollowUps1($leadId)
 	{
 		$this->ensureLeadAccessible($leadId, auth()->user());
-		$event = LeadTimelineEvent::where('lead_id', $leadId)
+        $event = LeadTimelineEvent::visibleTo(auth()->user(), $leadId)
 			->where(function ($query) {
 				$query->where('event_type', 'FOLLOW_UP')
 					->orWhere(function ($statusUpdate) {
@@ -222,7 +184,7 @@ class EventController extends Controller
 	public function getFollowUps($leadId)
 	{
 		$this->ensureLeadAccessible($leadId, auth()->user());
-		$event = LeadTimelineEvent::where('lead_id', $leadId)
+        $event = LeadTimelineEvent::visibleTo(auth()->user(), $leadId)
 			->where(function ($query) {
 				$query->where('event_type', 'FOLLOW_UP')
 					->orWhere(function ($statusUpdate) {
@@ -264,21 +226,17 @@ class EventController extends Controller
 	{
 		$user = auth()->user();
 		$this->ensureLeadAccessible($leadId, $user);
-		$events = LeadTimelineEvent::where('lead_id', $leadId)
-			->where('event_type', 'CALL')
-			->when(!$user->canViewAllLeads(), function ($query) use ($user) {
-				$query->where('user_id', $user->id); 
-			})
+        $events = LeadTimelineEvent::visibleTo($user, $leadId)
+            ->where('event_type', 'CALL')
 			->latest()
 			->get();
 
-		$data = $events->map(function ($event) {
-			//fix
-			$leadResponse = LeadResponse::where('lead_id', $event->lead_id)
-				->where('user_id', $event->user_id)
-				->where('created_at', '<=', $event->created_at) // responses up to this event's time
-				->latest()
-				->first();
+        $data = $events->map(function ($event) use ($user) {
+            $leadResponse = LeadResponse::visibleTo($user)->where('lead_id', $event->lead_id)
+                ->where('user_id', $event->user_id)
+                ->when($event->lead_response_id, fn ($q, $id) => $q->whereKey($id),
+                    fn ($q) => $q->where('created_at', $event->created_at))
+                ->first();
 
 			return [
 				'lead_id'        => $event->lead_id,

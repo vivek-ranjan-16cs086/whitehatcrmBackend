@@ -9,8 +9,11 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('projects', function (Blueprint $table) {
-            $table->string('brochure_path')->nullable();
-            $table->string('price_list_path')->nullable();
+            foreach (['brochure_path', 'price_list_path'] as $column) {
+                if (!Schema::hasColumn('projects', $column)) {
+                    $table->string($column)->nullable();
+                }
+            }
         });
     }
 

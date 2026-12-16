@@ -41,7 +41,7 @@ class LeadCommentAccessTest extends TestCase
             ->assertJsonMissing(['title' => 'Another user comment']);
     }
 
-    public function test_reassignment_preserves_comments_and_each_former_assignee_can_see_their_comments_again(): void
+    public function test_reassignment_preserves_history_only_for_super_admin(): void
     {
         $firstUser = $this->userWithPermissions('first-associate', ['view.lead']);
         $secondUser = $this->userWithPermissions('second-associate', ['view.lead']);
@@ -96,9 +96,7 @@ class LeadCommentAccessTest extends TestCase
         $this->actingAs($secondUser, 'api')
             ->getJson('/api/v1/leads/' . $lead->id . '/comments')
             ->assertOk()
-            ->assertJsonCount(1, 'data')
-            ->assertJsonPath('data.0.id', $secondComment->id)
-            ->assertJsonMissing(['title' => 'First user history']);
+            ->assertJsonCount(0, 'data');
         $this->actingAs($firstUser, 'api')
             ->getJson('/api/v1/leads/' . $lead->id . '/comments')
             ->assertNotFound();
@@ -114,7 +112,7 @@ class LeadCommentAccessTest extends TestCase
             ->getJson('/api/v1/timeline/' . $lead->id)
             ->assertOk()
             ->assertJsonFragment(['title' => 'Lead assigned to ' . $firstUser->name])
-            ->assertJsonFragment(['title' => 'Lead assigned to ' . $secondUser->name])
+            ->assertJsonFragment(['title' => "Lead transferred from {$firstUser->name} to {$secondUser->name}"])
             ->assertJsonFragment(['title' => 'First user history'])
             ->assertJsonFragment(['title' => 'Second user history'])
             ->assertJsonFragment(['title' => 'Updated after assignment'])
@@ -122,14 +120,7 @@ class LeadCommentAccessTest extends TestCase
 
         $this->actingAs($firstUser, 'api')
             ->getJson('/api/v1/timeline/' . $lead->id)
-            ->assertOk()
-            ->assertJsonFragment(['title' => 'Lead assigned to ' . $firstUser->name])
-            ->assertJsonFragment(['title' => 'First user history'])
-            ->assertJsonFragment(['title' => 'First user timeline'])
-            ->assertJsonMissing(['title' => 'Lead assigned to ' . $secondUser->name])
-            ->assertJsonMissing(['title' => 'Second user history'])
-            ->assertJsonMissing(['title' => 'Updated after assignment'])
-            ->assertJsonMissing(['title' => 'Admin update after assignment']);
+            ->assertNotFound();
 
         $this->actingAs($admin, 'api')
             ->postJson('/api/v1/assign-lead', [
@@ -141,14 +132,12 @@ class LeadCommentAccessTest extends TestCase
         $this->actingAs($firstUser, 'api')
             ->getJson('/api/v1/leads/' . $lead->id . '/comments')
             ->assertOk()
-            ->assertJsonCount(1, 'data')
-            ->assertJsonPath('data.0.id', $firstComment->id)
-            ->assertJsonMissing(['title' => 'Second user history']);
+            ->assertJsonCount(0, 'data');
         $this->getJson('/api/v1/timeline/' . $lead->id)
             ->assertOk()
             ->assertJsonFragment(['title' => 'Lead assigned to ' . $firstUser->name])
-            ->assertJsonFragment(['title' => 'First user history'])
-            ->assertJsonFragment(['title' => 'First user timeline'])
+            ->assertJsonMissing(['title' => 'First user history'])
+            ->assertJsonMissing(['title' => 'First user timeline'])
             ->assertJsonMissing(['title' => 'Second user history'])
             ->assertJsonMissing(['title' => 'Updated after assignment'])
             ->assertJsonMissing(['title' => 'Admin update after assignment']);

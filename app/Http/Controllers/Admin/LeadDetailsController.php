@@ -78,21 +78,14 @@ class LeadDetailsController extends Controller
     private function section(Request $request, Lead $lead, string $section, bool $admin): array
     {
         if ($section === 'responses') {
-            $query = LeadResponse::where('lead_id', $lead->id)->with('user:id,name');
-            if (! $admin) {
-                $query->where('user_id', $request->user()->id);
-            }
+            $query = LeadResponse::visibleTo($request->user())->where('lead_id', $lead->id)->with('user:id,name');
         } else {
-            $query = LeadTimelineEvent::where('lead_id', $lead->id);
+            $query = LeadTimelineEvent::visibleTo($request->user(), $lead->id);
             if ($section === 'ownership') {
                 $query->where('event_type', 'TRANSFER');
             }
             if ($section === 'calls') {
                 $query->where('event_type', 'CALL')->with('leadResponse');
-            }
-            if (! $admin) {
-                $query->where(fn ($q) => $q->where('user_id', $request->user()->id)
-                    ->orWhere(fn ($q) => $q->where('event_type', 'TRANSFER')->where('assigned_to_user_id', $request->user()->id)));
             }
         }
         $page = $query->orderByDesc('created_at')->orderByDesc('id')->paginate(25, ['*'], 'page', (int) $request->input('page', 1));
@@ -112,10 +105,15 @@ class LeadDetailsController extends Controller
                 'assigned_to' => $row->assigned_to_user_id ? ($names[$row->assigned_to_user_id] ?? 'Former user #'.$row->assigned_to_user_id) : null,
                 'assignment_context_id' => $row->assignment_context_id];
 
+            if (!$admin && $row->event_type === 'TRANSFER') {
+                $item['message'] = 'Lead assigned to you';
+                $item['user_name'] = 'System';
+                $item['user_role'] = null;
+            }
             if ($section === 'calls') {
                 $response = $this->callResponse($row);
                 if ($response && (int) $response->lead_id === (int) $lead->id
-                    && ($admin || (int) $response->user_id === (int) $request->user()->id)) {
+                    && ($admin || LeadResponse::visibleTo($request->user())->whereKey($response->id)->exists())) {
                     $item['message'] = $response->note ?: $item['message'];
                     $item['recording_url'] = $response->call_recording
                         ? route('lead-management.recording', [$lead, $response])
@@ -153,7 +151,7 @@ class LeadDetailsController extends Controller
     public function recording(Request $request, Lead $lead, LeadResponse $response)
     {
         $admin = $this->authorizeLead($request, $lead);
-        abort_unless((int) $response->lead_id === (int) $lead->id && ($admin || (int) $response->user_id === (int) $request->user()->id), 404);
+        abort_unless((int) $response->lead_id === (int) $lead->id && LeadResponse::visibleTo($request->user())->whereKey($response->id)->exists(), 404);
         abort_unless($response->call_recording && str_starts_with($response->call_recording, 'call_recordings/') && Storage::disk('public')->exists($response->call_recording), 404);
 
         return Storage::disk('public')->response($response->call_recording, null, ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);

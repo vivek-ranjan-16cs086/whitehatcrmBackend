@@ -21,7 +21,7 @@ class LeadAssignmentTest extends TestCase
         return $user;
     }
 
-    public function test_bulk_transfer_preserves_fields_and_skips_existing_owner(): void
+    public function test_bulk_transfer_activates_leads_and_skips_existing_owner(): void
     {
         $admin = $this->admin();
         $owner = User::factory()->create();
@@ -32,7 +32,7 @@ class LeadAssignmentTest extends TestCase
         $this->postJson(route('lead-management.bulk-transfer'), [
             'lead_ids' => [$first->id, $second->id, $third->id], 'assigned_to' => $owner->id,
         ])->assertOk()->assertJsonPath('transferred', 2)->assertJsonPath('unchanged', 1);
-        $this->assertSame('booked', $first->fresh()->status);
+        $this->assertSame('active', $first->fresh()->status);
         $this->assertSame(3, Lead::where('assigned_to', $owner->id)->count());
         $this->assertDatabaseCount('lead_timeline_events', 2);
         $this->assertDatabaseHas('notifications', ['user_id' => $owner->id, 'type' => 'LEADS_TRANSFERRED']);
@@ -53,7 +53,7 @@ class LeadAssignmentTest extends TestCase
         $this->assertDatabaseCount('lead_timeline_events', 0);
     }
 
-    public function test_superadmin_can_assign_reassign_and_unassign_without_changing_other_fields(): void
+    public function test_superadmin_can_assign_reassign_and_unassign_while_preserving_notes(): void
     {
         $admin = $this->admin();
         $first = User::factory()->create();
@@ -73,7 +73,7 @@ class LeadAssignmentTest extends TestCase
         }
         $this->assertDatabaseCount('lead_timeline_events', 3);
         $this->assertDatabaseHas('lead_timeline_events', ['lead_id' => $lead->id, 'user_id' => $admin->id, 'event_type' => 'TRANSFER', 'assigned_to_user_id' => $second->id]);
-        $this->assertDatabaseHas('leads', ['id' => $lead->id, 'status' => 'deactive', 'notes' => 'Keep notes', 'deactivate_reason' => 'Existing reason']);
+        $this->assertDatabaseHas('leads', ['id' => $lead->id, 'status' => 'active', 'notes' => 'Keep notes', 'deactivate_reason' => null]);
     }
 
     public function test_reselecting_the_same_owner_does_not_notify_or_record_a_transfer(): void
