@@ -356,14 +356,25 @@
     // =========================================================
 
     function userActivity(row) {
-    return '<small class="d-block text-muted">' + (row.online ? 'Online' : 'Offline') +
-        ' | Last seen ' + (row.seen || 'Never') + '<br>Last call ' + (row.last_call || 'Never') +
-        ' | Attempts ' + row.attempts + '</small>';
-}
+        const status = row.online ? 'Online' : 'Offline';
+        return `<small class="d-block text-muted">
+            <span class="employee-presence is-${status.toLowerCase()}">${status}</span>
+            · Last seen <span title="${row.seen || 'Never'}">${row.seen_label}</span><br>
+            Last call <span title="${row.last_call || 'Never'}">${row.call_label}</span> · Attempts ${row.attempts}
+        </small>`;
+    }
 
-$(document).ready(function () {
+    $(document).ready(function () {
 
         loadAjaxList();
+        function refreshActivity() {
+            if (document.hidden || !$.fn.dataTable.isDataTable('#users-table')) return;
+            const table = $('#users-table').DataTable();
+            const request = table.settings()[0].jqXHR;
+            if (!request || request.readyState === 4) table.ajax.reload(null, false);
+        }
+        setInterval(refreshActivity, 30000);
+        document.addEventListener('visibilitychange', refreshActivity);
         $('#employeeSearch').on('input', function () {
             $('#users-table').DataTable().search(this.value).draw();
         });

@@ -532,3 +532,18 @@ body .sidebar .sidebar-nav .nav-item a { padding: 9px 12px; margin-top: 1px; mar
 .team-directory-pagination .pagination { margin-bottom: 0; }
 .team-directory-modal .modal-content { border: 0; border-radius: 14px; }
 .team-directory-modal .form-label { font-weight: 600; }
+.employee-presence { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.employee-presence.is-online { color: #087649; }
+.employee-presence.is-offline { color: #b42333; }
+.employee-presence::before {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: currentColor;
+    animation: employee-presence-blink 1.6s ease-in-out infinite;
+}
+@keyframes employee-presence-blink { 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) {
+    .employee-presence::before { animation: none; }
+}

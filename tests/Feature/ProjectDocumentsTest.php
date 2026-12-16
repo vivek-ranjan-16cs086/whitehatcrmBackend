@@ -1,0 +1,54 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Project;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Spatie\Permission\Models\Role;
+use Tests\TestCase;
+
+class ProjectDocumentsTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_admin_can_manage_project_documents(): void
+    {
+        $disk = Storage::fake('local');
+        $admin = User::factory()->create();
+        $admin->assignRole(Role::findOrCreate('super-admin', 'web'));
+        $this->actingAs($admin)->get(route('admin.projects.index'))->assertOk()
+            ->assertSee('name="brochure"', false)->assertSee('name="price_list"', false);
+
+        $data = ['name' => 'Vista', 'enable' => 1, 'phone' => '9876543210', 'email' => 'vista@example.com'];
+        $this->postJson(route('admin.projects.store'), $data + [
+            'brochure' => UploadedFile::fake()->create('bad.txt'),
+            'price_list' => UploadedFile::fake()->create('large.pdf', 102401),
+        ])->assertJsonValidationErrors(['brochure', 'price_list']);
+
+        $this->post(route('admin.projects.store'), $data + [
+            'brochure' => UploadedFile::fake()->create('vista.pdf', 102400),
+            'price_list' => UploadedFile::fake()->create('prices.xlsx', 102400),
+        ])->assertSessionHasNoErrors()->assertRedirect();
+        $project = Project::sole();
+        $old = $project->brochure_path;
+        $prices = $project->price_list_path;
+        $disk->assertExists([$old, $prices]);
+        $url = route('admin.projects.document', [$project, 'price_list']);
+        $this->get($url)->assertDownload();
+        $this->actingAs(User::factory()->create())->get($url)->assertForbidden();
+
+        $this->actingAs($admin)->post(route('admin.projects.update', $project), $data + [
+            '_method' => 'PUT',
+            'brochure' => UploadedFile::fake()->create('new.pdf'),
+        ])->assertSessionHasNoErrors()->assertRedirect();
+        $project->refresh();
+        $this->assertSame($prices, $project->price_list_path);
+        $disk->assertMissing($old);
+        $disk->assertExists([$project->brochure_path, $prices]);
+        $this->get(route('admin.projects.destroy', $project))->assertOk();
+        $disk->assertMissing([$project->brochure_path, $prices]);
+    }
+}

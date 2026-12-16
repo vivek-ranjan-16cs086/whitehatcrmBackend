@@ -65,7 +65,7 @@
                 </h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
-            <form id="projectForm" action="" method="POST">
+            <form id="projectForm" action="" method="POST" enctype="multipart/form-data">
                 @csrf
                 <input type="hidden" name="_method" id="formMethod" value="POST" disabled>
                 <input type="hidden" id="project_id" name="project_id">
@@ -110,6 +110,17 @@
                             <textarea class="form-control" id="address" name="address" rows="3"
                                       placeholder="Enter project address"></textarea>
                         </div>
+                        @foreach (['brochure' => ['Brochure', '.pdf'], 'price_list' => ['Price list', '.pdf,.xls,.xlsx']] as $field => [$label, $types])
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold" for="{{ $field }}">{{ $label }}</label>
+                                <input class="form-control" type="file" name="{{ $field }}" id="{{ $field }}"
+                                       accept="{{ $types }}" aria-describedby="{{ $field }}-help">
+                                <div class="form-text" id="{{ $field }}-help">
+                                    {{ $field === 'brochure' ? 'PDF' : 'PDF or Excel' }} up to 100 MB
+                                </div>
+                                <a class="project-document small" data-field="{{ $field }}" hidden>Download current {{ strtolower($label) }}</a>
+                            </div>
+                        @endforeach
                     </div>
                 </div>
                 <div class="modal-footer">
@@ -221,6 +232,11 @@ $(function () {
         $('#projectForm')[0].reset();
         $('#projectModalTitle').text('Edit Project');
         $('#formMethod').val('PUT').prop('disabled', false);
+        const button = this;
+        $('.project-document').each(function () {
+            const url = button.dataset[this.dataset.field];
+            $(this).attr('href', url || null).prop('hidden', !url);
+        });
         $('#project_id').val(id);
         
         $('#name').val(name);
@@ -247,6 +263,7 @@ $(function () {
         $('#projectForm')[0].reset();
         $('#projectModalTitle').text('Add New Project');
         $('#formMethod').val('POST').prop('disabled', true);
+        $('.project-document').removeAttr('href').prop('hidden', true);
         $('#project_id').val('');
         $('#projectForm').attr('action', '{{ route("admin.projects.store") }}');
         $('#projectModal').modal('show');
@@ -264,7 +281,9 @@ $(function () {
         $.ajax({
             url: url,
             type: 'POST', // POST handles 
-            data: form.serialize(),
+            data: new FormData(this),
+            processData: false,
+            contentType: false,
             success: function(res) {
                 btn.prop('disabled', false).text('Save Project');
                 if(res.status) {

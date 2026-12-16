@@ -6,10 +6,56 @@ use App\Http\Controllers\Controller;
 use App\Models\Project;
 use App\Services\LeadEnumOptions;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Validation\Rule;
 
 class ProjectController extends Controller
 {
+    private const DOCUMENT_RULES = [
+        'brochure' => 'nullable|file|max:102400|mimes:pdf',
+        'price_list' => 'nullable|file|max:102400|mimes:pdf,xls,xlsx',
+    ];
+
+    public function download(Project $project, string $document)
+    {
+        $path = $project->{$document.'_path'};
+        $disk = Storage::disk('local');
+        abort_unless($path && $disk->exists($path), 404);
+
+        return $disk->download($path, "project-{$project->id}-{$document}.".pathinfo($path, PATHINFO_EXTENSION));
+    }
+
+    private function saveProject(Project $project, array $data): void
+    {
+        $uploaded = $replaced = [];
+        try {
+            foreach (self::DOCUMENT_RULES as $field => $rules) {
+                $file = $data[$field] ?? null;
+                unset($data[$field]);
+                if (!$file) {
+                    continue;
+                }
+
+                $path = $file->store('project-documents', 'local');
+                if (!$path) {
+                    throw new \RuntimeException('Could not store project document.');
+                }
+                $uploaded[] = $path;
+                $column = $field.'_path';
+                $replaced[] = $project->$column;
+                $project->$column = $path;
+            }
+            $project->fill($data)->saveOrFail();
+        } catch (\Throwable $error) {
+            Storage::disk('local')->delete($uploaded);
+            throw $error;
+        }
+
+        Storage::disk('local')->delete(array_filter($replaced));
+    }
+
     /**
      * Display the projects listing page.
      */
@@ -74,6 +120,8 @@ class ProjectController extends Controller
             $action = "
 				<button type='button' class='btn btn-sm btn-outline-primary btn-edit-project'
 					data-id='{$row->id}'
+					data-brochure='" . ($row->brochure_path ? e(route('admin.projects.document', [$row, 'brochure'])) : '') . "'
+					data-price_list='" . ($row->price_list_path ? e(route('admin.projects.document', [$row, 'price_list'])) : '') . "'
 					data-name='" . e($row->name) . "'
 					data-email='" . e($row->email) . "'
 					data-phone='" . e($row->phone) . "'
@@ -124,9 +172,10 @@ class ProjectController extends Controller
             'enable' => 'required|boolean',
             'address' => 'nullable|string',
             'inventory' => ['nullable', 'string', $enums->rule('inventory')],
+            ...self::DOCUMENT_RULES,
         ]);
 
-        Project::create($data);
+        $this->saveProject(new Project(), $data);
 
         if ($request->ajax()) {
             return response()->json([
@@ -157,9 +206,10 @@ class ProjectController extends Controller
             'enable' => 'required|boolean',
             'address' => 'nullable|string',
             'inventory' => ['nullable', 'string', Rule::in([...$enums->values('inventory'), $project->getRawOriginal('inventory')])],
+            ...self::DOCUMENT_RULES,
         ]);
 
-        $project->update($data);
+        $this->saveProject($project, $data);
 
         if ($request->ajax()) {
             return response()->json([

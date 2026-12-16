@@ -28,6 +28,22 @@ class EmployeeManagementTest extends TestCase
         $this->get(route('admin.users.index'))->assertOk()->assertSee('All Users')->assertDontSee('id="employeeSearch"', false);
     }
 
+    public function test_employee_activity_shows_elapsed_time_and_presence(): void
+    {
+        $this->travelTo(now()->setTime(15, 0));
+        $admin = User::factory()->create()->refresh();
+        $admin->assignRole(Role::create(['name' => 'super-admin', 'guard_name' => 'web']));
+        $this->actingAs($admin)->withHeader('X-Requested-With', 'XMLHttpRequest');
+        $url = route('admin.employees.index', ['start' => 0, 'length' => 20]);
+        $admin->forceFill(['last_seen_at' => now()])->save();
+        $this->getJson($url)->assertOk()->assertJsonPath('data.0.online', true)
+            ->assertJsonPath('data.0.seen_label', 'Today · just now');
+        $this->travel(20)->minutes();
+        $this->getJson($url)->assertOk()->assertJsonPath('data.0.online', false)
+            ->assertJsonPath('data.0.seen_label', 'Today · 20 min ago')
+            ->assertJsonPath('data.0.call_label', 'Never');
+    }
+
     public function test_employee_details_are_saved_and_searchable(): void
     {
         $admin = User::factory()->create();

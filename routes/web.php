@@ -93,6 +93,8 @@ Route::get('/admin/sidebar/menu', function (
 		Route::get('/ajax', [ProjectController::class, 'ajaxList'])->name('admin.projects.ajax');
 		Route::post('/', [ProjectController::class, 'store'])->name('admin.projects.store');
 		Route::get('/{project}/edit', [ProjectController::class, 'edit'])->name('admin.projects.edit');
+		Route::get('/{project}/documents/{document}', [ProjectController::class, 'download'])
+			->whereIn('document', ['brochure', 'price_list'])->name('admin.projects.document');
 		Route::put('/{project}', [ProjectController::class, 'update'])->name('admin.projects.update');
 		Route::get('/delete/{id}', [ProjectController::class, 'destroy'])
         ->name('admin.projects.destroy');

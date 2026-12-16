@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use Carbon\CarbonInterface;
+use Illuminate\Support\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
@@ -20,6 +22,23 @@ class UserController extends Controller
 		$this->middleware('auth');
     }
 	
+
+    private function activityTime(?CarbonInterface $time): string
+    {
+        if (!$time) {
+            return 'Never';
+        }
+        if (!$time->isToday()) {
+            return $time->isYesterday() ? 'Yesterday · '.$time->format('H:i') : $time->format('d M Y H:i');
+        }
+        $minutes = max(0, (int) $time->diffInMinutes(now()));
+        $elapsed = match (true) {
+            $minutes < 1 => 'just now',
+            $minutes < 60 => $minutes.' min ago',
+            default => intdiv($minutes, 60).' hr ago',
+        };
+        return 'Today · '.$elapsed;
+    }
 
     public function index(Request $request)
 	{
@@ -72,7 +91,9 @@ class UserController extends Controller
                     'phone' => $user->phone,
                     'online' => $user->isOnline(),
                     'seen' => $user->last_seen_at?->format('d M Y H:i'),
+                    'seen_label' => $this->activityTime($user->last_seen_at),
                     'last_call' => $user->calls_max_created_at,
+                    'call_label' => $this->activityTime($user->calls_max_created_at ? Carbon::parse($user->calls_max_created_at) : null),
                     'attempts' => $user->calls_count,
                     'project' => $user->project?->name,
                     'image' => $user->profile_pic ? \Illuminate\Support\Facades\Storage::disk('public')->url($user->profile_pic) : null,
