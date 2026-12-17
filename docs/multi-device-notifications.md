@@ -34,4 +34,6 @@ Run Laravel's scheduler every minute with `php artisan schedule:run`. The `crm:d
 
 Follow-up reminders use the `DUE_FOLLOWUP_LEADS` type. Firebase sends `notification_id`, `leadId`, `follow_up_date`, and a one-item `leads` summary as a JSON string. Notification history provides the notification ID as `id`.
 
-Call `GET /api/v1/due_followup_leads?notification_id=123` with the salesperson's Bearer token to fetch full lead records from `data.leads`. The endpoint uses the notification's creation time and the following 30 minutes. When the ID is omitted, it uses the next 30 minutes from the request time. Each record uses the same fields as the single-lead API.
+Call `GET /api/v1/due_followup_leads?notification_id=123` with the recipient's Bearer token to fetch their leads for the 30 minutes following the notification. The response includes `data.total` and `data.leads`.
+
+Without parameters, team viewers see the admin dashboard's overdue list, including unassigned leads marked `follow_up_expired`. Personal viewers see their next 30 minutes. Use `?attention=overdue` for overdue records within the caller's scope, `?attention=upcoming` for the caller's next 30 minutes, or `?window_hours=12` for their next 12 hours. Send only one selector per request.

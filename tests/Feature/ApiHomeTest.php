@@ -148,12 +148,16 @@ class ApiHomeTest extends TestCase
         foreach ([[$admin, 3], [$sales, 1]] as [$viewer, $count]) {
             $this->actingAs($viewer, 'api')->getJson('/api/v1/home')->assertOk()
                 ->assertJsonPath('data.next_best_actions.overdue_followups.count', $count);
-            foreach (['leads', 'get-leads', 'followup-leads'] as $route) {
+            foreach (['leads', 'get-leads', 'followup-leads', 'due_followup_leads'] as $route) {
                 $this->getJson("/api/v1/$route?attention=overdue")->assertOk()
                     ->assertJsonCount($count, 'data.leads')
                     ->assertJsonPath('data.leads.0.status', 'follow_up_expired');
             }
         }
+        $this->actingAs($admin, 'api')->getJson('/api/v1/due_followup_leads')
+            ->assertOk()->assertJsonPath('data.total', 3)->assertJsonCount(3, 'data.leads');
+        $this->getJson('/api/v1/due_followup_leads?attention=upcoming')->assertOk()->assertJsonCount(0, 'data.leads');
+        $this->getJson('/api/v1/due_followup_leads?attention=overdue&window_hours=12')->assertUnprocessable();
     }
 
     public function test_sales_can_select_projects_without_managing_them(): void

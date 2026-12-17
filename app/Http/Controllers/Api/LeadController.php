@@ -1202,10 +1202,20 @@ class LeadController extends BaseController
 	
 	public function getDueFollowUpLeads(Request $request): JsonResponse
 	{
-		$input = $request->validate(['window_hours' => 'sometimes|in:12', 'notification_id' => 'sometimes|required|integer|min:1']);
-		$userId = $request->user()->id;
+		$input = $request->validate([
+			'attention' => 'sometimes|required|in:overdue,upcoming|prohibits:notification_id,window_hours',
+			'window_hours' => 'sometimes|in:12',
+			'notification_id' => 'sometimes|required|integer|min:1',
+		]);
+		$user = $request->user('api');
+		$userId = $user->id;
+		$team = $user->canViewAllLeads();
+		$overdue = !isset($input['notification_id']) && !isset($input['window_hours'])
+			&& ($input['attention'] ?? ($team ? 'overdue' : 'upcoming')) === 'overdue';
 
-		if (isset($input['notification_id'])) {
+		if ($overdue) {
+			$query = Lead::forFollowUpMonitor('overdue', now());
+		} elseif (isset($input['notification_id'])) {
 			$notification = Notification::where('user_id', $userId)
 				->where('type', Notification::DUE_FOLLOWUP_LEADS)
 				->findOrFail($input['notification_id']);
@@ -1215,7 +1225,7 @@ class LeadController extends BaseController
 			$query = Lead::dueForFollowUp($from, isset($input['window_hours']) ? $from->addHours(12) : $from->addMinutes(30));
 		}
 
-		$leads = $query->where('assigned_to', $userId)
+		$leads = $query->when(!$overdue || !$team, fn ($query) => $query->where('assigned_to', $userId))
 			->with([
 				'assignedUser', 'project', 'createdBy', 'updatedBy', 'subResponse.response',
                 'leadResponses' => fn ($responses) => $responses->visibleTo($request->user())->with('user')->latest()->take(2),
@@ -1226,8 +1236,8 @@ class LeadController extends BaseController
 
 		return response()->json([
 			'status' => true,
-			'message' => 'Due follow-up leads',
-			'data' => ['leads' => LeadResource::collection($leads)],
+			'message' => $overdue ? 'Overdue follow-up leads' : 'Due follow-up leads',
+			'data' => ['total' => $leads->count(), 'leads' => LeadResource::collection($leads)],
 		]);
 	}
 
