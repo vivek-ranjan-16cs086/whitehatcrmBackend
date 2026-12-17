@@ -3042,9 +3042,28 @@
         ],
         "summary": "Store project",
         "operationId": "storeProject",
+        "description": "Super admin only. Select multipart/form-data to upload brochure and price_list files.",
         "requestBody": {
           "required": true,
           "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["name", "email", "phone", "inventory", "min_price", "max_price"],
+                "properties": {
+                  "name": { "type": "string" },
+                  "email": { "type": "string", "format": "email" },
+                  "phone": { "type": "string" },
+                  "inventory": { "type": "string" },
+                  "min_price": { "type": "number" },
+                  "max_price": { "type": "number" },
+                  "address": { "type": "string" },
+                  "enable": { "type": "integer", "enum": [0, 1] },
+                  "brochure": { "type": "string", "format": "binary", "description": "PDF up to 100 MB" },
+                  "price_list": { "type": "string", "format": "binary", "description": "PDF, XLS or XLSX up to 100 MB" }
+                }
+              }
+            },
             "application/json": {
               "schema": {
                 "type": "object",
@@ -3137,11 +3156,51 @@
           "503": { "$ref": "#/components/responses/Http503" }
         }
       },
+      "post": {
+        "tags": ["Projects"],
+        "summary": "Update project with files",
+        "description": "Super admin only. Keep _method set to PATCH. Omit files to retain existing documents.",
+        "operationId": "updateProjectWithFiles",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["_method"],
+                "properties": {
+                  "_method": { "type": "string", "enum": ["PATCH"], "default": "PATCH" },
+                  "name": { "type": "string" },
+                  "email": { "type": "string", "format": "email" },
+                  "phone": { "type": "string" },
+                  "inventory": { "type": "string" },
+                  "min_price": { "type": "number" },
+                  "max_price": { "type": "number" },
+                  "address": { "type": "string" },
+                  "enable": { "type": "integer", "enum": [0, 1] },
+                  "brochure": { "type": "string", "format": "binary", "description": "PDF up to 100 MB" },
+                  "price_list": { "type": "string", "format": "binary", "description": "PDF, XLS or XLSX up to 100 MB" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "$ref": "#/paths/~1projects~1{id}/patch/responses/200" },
+          "401": { "$ref": "#/components/responses/Http401" },
+          "404": { "$ref": "#/components/responses/Http404" },
+          "422": { "$ref": "#/components/responses/Http422" }
+        }
+      },
       "patch": {
         "tags": [
           "Projects"
         ],
         "summary": "Update project",
+        "description": "For brochure and price_list uploads use POST /projects/{id} with _method=PATCH.",
         "operationId": "updateProject",
         "parameters": [
           {
@@ -5008,6 +5067,8 @@
         "type": "object",
         "properties": {
           "id": { "type": "integer" },
+          "brochure_url": { "type": "string", "format": "uri", "nullable": true, "example": "https://example.com/api/v1/projects/1/documents/brochure" },
+          "price_list_url": { "type": "string", "format": "uri", "nullable": true, "example": "https://example.com/api/v1/projects/1/documents/price_list" },
           "name": { "type": "string" },
           "email": {
             "type": "string",
