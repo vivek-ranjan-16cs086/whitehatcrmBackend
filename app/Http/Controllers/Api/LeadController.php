@@ -58,6 +58,9 @@ class LeadController extends BaseController
 			$startDate = $request->get('start_date');   
             $endDate = $request->get('end_date'); 
 			$query = $this->leadService->getLeads($request)->with('project');
+			if ($request->input('attention') === 'overdue') {
+				$query->forFollowUpMonitor('overdue', now());
+			}
 
 			if ($request->filled('source_website')) {
 				$query->forLeadSource($request->input('source_website'));
@@ -1151,9 +1154,16 @@ class LeadController extends BaseController
 				: $user->id;
 
 			$query = Lead::with('assignedUser:id,name')
-				->whereNotNull('assigned_to')
-				->whereIn('status', isset($filters['status']) ? [$filters['status']] : Lead::FOLLOW_UP_STATUSES)
 				->when($assignee !== null, fn ($query) => $query->where('assigned_to', $assignee));
+
+			if ($request->input('attention') === 'overdue') {
+				$query->forFollowUpMonitor('overdue', now());
+			} else {
+				$query->whereNotNull('assigned_to')->whereIn('status', Lead::FOLLOW_UP_STATUSES);
+			}
+			if (isset($filters['status'])) {
+				$query->where('status', $filters['status']);
+			}
 
 			foreach (['type', 'visit_status'] as $field) {
 				if (isset($filters[$field])) {

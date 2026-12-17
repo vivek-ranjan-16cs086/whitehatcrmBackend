@@ -6,54 +6,18 @@ use App\Http\Controllers\Controller;
 use App\Models\Project;
 use App\Services\LeadEnumOptions;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
+use App\Services\ProjectDocuments;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Validation\Rule;
 
 class ProjectController extends Controller
 {
-    private const DOCUMENT_RULES = [
-        'brochure' => 'nullable|file|max:102400|mimes:pdf',
-        'price_list' => 'nullable|file|max:102400|mimes:pdf,xls,xlsx',
-    ];
+    public function __construct(private ProjectDocuments $documents) {}
 
     public function download(Project $project, string $document)
     {
-        $path = $project->{$document.'_path'};
-        $disk = Storage::disk('local');
-        abort_unless($path && $disk->exists($path), 404);
-
-        return $disk->download($path, "project-{$project->id}-{$document}.".pathinfo($path, PATHINFO_EXTENSION));
-    }
-
-    private function saveProject(Project $project, array $data): void
-    {
-        $uploaded = $replaced = [];
-        try {
-            foreach (self::DOCUMENT_RULES as $field => $rules) {
-                $file = $data[$field] ?? null;
-                unset($data[$field]);
-                if (!$file) {
-                    continue;
-                }
-
-                $path = $file->store('project-documents', 'local');
-                if (!$path) {
-                    throw new \RuntimeException('Could not store project document.');
-                }
-                $uploaded[] = $path;
-                $column = $field.'_path';
-                $replaced[] = $project->$column;
-                $project->$column = $path;
-            }
-            $project->fill($data)->saveOrFail();
-        } catch (\Throwable $error) {
-            Storage::disk('local')->delete($uploaded);
-            throw $error;
-        }
-
-        Storage::disk('local')->delete(array_filter($replaced));
+        return $this->documents->download($project, $document);
     }
 
     /**
@@ -172,10 +136,10 @@ class ProjectController extends Controller
             'enable' => 'required|boolean',
             'address' => 'nullable|string',
             'inventory' => ['nullable', 'string', $enums->rule('inventory')],
-            ...self::DOCUMENT_RULES,
+            ...ProjectDocuments::RULES,
         ]);
 
-        $this->saveProject(new Project(), $data);
+        $this->documents->save(new Project(), $data);
 
         if ($request->ajax()) {
             return response()->json([
@@ -206,10 +170,10 @@ class ProjectController extends Controller
             'enable' => 'required|boolean',
             'address' => 'nullable|string',
             'inventory' => ['nullable', 'string', Rule::in([...$enums->values('inventory'), $project->getRawOriginal('inventory')])],
-            ...self::DOCUMENT_RULES,
+            ...ProjectDocuments::RULES,
         ]);
 
-        $this->saveProject($project, $data);
+        $this->documents->save($project, $data);
 
         if ($request->ajax()) {
             return response()->json([

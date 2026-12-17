@@ -136,11 +136,33 @@ class ApiHomeTest extends TestCase
         $this->getJson('/api/v1/heartbeat')->assertJsonPath('data.0.is_online', false);
     }
 
+    public function test_overdue_counts_and_lists_match_admin_monitor_for_each_scope(): void
+    {
+        $admin = $this->viewer('super-admin');
+        $sales = $this->viewer('sales');
+        foreach ([$sales->id, $admin->id, null] as $owner) {
+            Lead::create(['name' => 'Expired', 'status' => 'follow_up_expired', 'assigned_to' => $owner]);
+        }
+        Lead::create(['name' => 'Pending', 'status' => 'follow_up', 'assigned_to' => $sales->id, 'follow_up_date' => now()->subDay()]);
+
+        foreach ([[$admin, 3], [$sales, 1]] as [$viewer, $count]) {
+            $this->actingAs($viewer, 'api')->getJson('/api/v1/home')->assertOk()
+                ->assertJsonPath('data.next_best_actions.overdue_followups.count', $count);
+            foreach (['leads', 'get-leads', 'followup-leads'] as $route) {
+                $this->getJson("/api/v1/$route?attention=overdue")->assertOk()
+                    ->assertJsonCount($count, 'data.leads')
+                    ->assertJsonPath('data.leads.0.status', 'follow_up_expired');
+            }
+        }
+    }
+
     public function test_sales_can_select_projects_without_managing_them(): void
     {
         $sales = $this->viewer('sales');
-        Project::create(['name' => 'Sample', 'email' => 'project@example.test', 'phone' => '1234567890']);
-        $this->actingAs($sales, 'api')->getJson('/api/v1/projects')->assertOk()
+        $project = Project::create(['name' => 'Sample', 'email' => 'project@example.test', 'phone' => '1234567890']);
+        $this->actingAs($sales, 'api')->getJson('/api/v1/projects')->assertOk()->assertJsonCount(0, 'data');
+        $sales->update(['project_id' => $project->id]);
+        $this->getJson('/api/v1/projects')->assertOk()
             ->assertJsonPath('data.0.name', 'Sample')->assertJsonMissingPath('data.0.email');
         $this->postJson('/api/v1/projects')->assertForbidden();
         $this->getJson('/api/v1/heartbeat')->assertForbidden();

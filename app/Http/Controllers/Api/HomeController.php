@@ -17,6 +17,7 @@ class HomeController extends BaseController
         $user = $request->user('api');
         $team = $user->canViewAllLeads();
         $now = now()->toImmutable();
+        $focus = $team ? $pipeline->getMetrics($user) : null;
 
         return $this->sendResponse('Home data retrieved successfully', [
             'user' => [
@@ -29,8 +30,13 @@ class HomeController extends BaseController
             'date' => $now->toDateString(),
             'unread_notifications' => Notification::where('user_id', $user->id)->where('is_read', false)->count(),
             ...$metrics->forUser($user, $now),
-            'decision_focus' => $team ? $pipeline->getMetrics($user) : null,
+            'decision_focus' => $focus,
             'next_best_actions' => [
+                'overdue_followups' => [
+                    'count' => $focus['breakdown']['overdue_followups']
+                        ?? Lead::forFollowUpMonitor('overdue', $now)->where('assigned_to', $user->id)->count(),
+                    'scope' => $team ? 'team' : 'self',
+                ],
                 'due_followups' => [
                     'count' => Lead::dueForFollowUp($now, $now->addHours(12))->where('assigned_to', $user->id)->count(),
                     'scope' => 'self',

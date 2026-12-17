@@ -39,9 +39,11 @@ Route::prefix('v1')->group(function () {
 		
 		//routes for projects
 		Route::get('projects', [ProjectController::class, 'getProjects']);
+		Route::get('projects/{id}', [ProjectController::class, 'showProject']);
+		Route::get('projects/{id}/documents/{document}', [ProjectController::class, 'download'])
+			->whereIn('document', ['brochure', 'price_list'])->name('api.projects.document');
 		Route::prefix('projects')->middleware('super-admin')->group(function () {
 			Route::post('/', [ProjectController::class, 'storeProject']);
-			Route::get('{id}', [ProjectController::class, 'showProject']);
 			Route::patch('{id}', [ProjectController::class, 'updateProject']);
 			Route::delete('{id}', [ProjectController::class, 'destroyProject']);
 			Route::post('{id}/change-status', [ProjectController::class, 'changeStatus']);
