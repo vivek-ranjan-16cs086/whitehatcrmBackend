@@ -34,6 +34,47 @@
         </div>
 
         <div class="card-body">
+            <div id="userFilters" class="row g-2 mb-3 align-items-end">
+                <div class="col-6 col-lg">
+                    <label class="form-label small mb-1" for="presenceFilter">Presence</label>
+                    <select class="form-select form-select-sm" id="presenceFilter" name="presence">
+                        <option value="">All users</option>
+                        <option value="online">Online</option>
+                        <option value="offline">Offline</option>
+                        <option value="never">Never seen</option>
+                    </select>
+                </div>
+                <div class="col-6 col-lg">
+                    <label class="form-label small mb-1" for="accountFilter">Account status</label>
+                    <select class="form-select form-select-sm" id="accountFilter" name="account">
+                        <option value="">All accounts</option>
+                        <option value="enabled">Enabled</option>
+                        <option value="disabled">Disabled</option>
+                    </select>
+                </div>
+                <div class="col-6 col-lg">
+                    <label class="form-label small mb-1" for="roleFilter">Role</label>
+                    <select class="form-select form-select-sm" id="roleFilter" name="role_id">
+                        <option value="">All roles</option>
+                        @foreach($roles as $role)
+                            <option value="{{ $role->id }}">{{ $role->name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="col-6 col-lg">
+                    <label class="form-label small mb-1" for="projectFilter">Project</label>
+                    <select class="form-select form-select-sm" id="projectFilter" name="project_id">
+                        <option value="">All projects</option>
+                        <option value="0">Unassigned</option>
+                        @foreach($projects as $project)
+                            <option value="{{ $project->id }}">{{ $project->name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="col-auto">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" id="resetUserFilters">Reset filters</button>
+                </div>
+            </div>
 
             <table id="users-table" class="table table-striped">
 
@@ -367,6 +408,13 @@
     $(document).ready(function () {
 
         loadAjaxList();
+        $('#userFilters select').on('change', function () {
+            $('#users-table').DataTable().ajax.reload();
+        });
+        $('#resetUserFilters').on('click', function () {
+            $('#userFilters select, #employeeSearch').val('');
+            $('#users-table').DataTable().search('').draw();
+        });
         function refreshActivity() {
             if (document.hidden || !$.fn.dataTable.isDataTable('#users-table')) return;
             const table = $('#users-table').DataTable();
@@ -994,7 +1042,12 @@ complete: function() {
 
                 url: '{{ route($userRoute . ".index") }}',
 
-                type: 'GET'
+                type: 'GET',
+                data: function (params) {
+                    $('#userFilters select').each(function () {
+                        if (this.value) params[this.name] = this.value;
+                    });
+                }
 
             },
 

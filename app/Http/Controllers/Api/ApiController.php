@@ -49,7 +49,9 @@ class ApiController extends BaseController
                 $menus[] = 'Project Management';
             }
 
-            $menus[] = 'Team Chat';
+            if (config('chat.show_in_navigation')) {
+                $menus[] = 'Team Chat';
+            }
             $menus[] = 'Privacy Policy';
             $menus[] = 'Logout';
 

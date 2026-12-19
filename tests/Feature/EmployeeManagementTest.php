@@ -12,6 +12,32 @@ class EmployeeManagementTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_directory_filters_combine_with_search_and_match_presence(): void
+    {
+        $this->freezeTime();
+        $admin = User::factory()->create(['last_seen_at' => null]);
+        $admin->assignRole(Role::create(['name' => 'super-admin', 'guard_name' => 'web']));
+        $role = Role::create(['name' => 'sales', 'guard_name' => 'web']);
+        $project = Project::create(['name' => 'North', 'email' => 'north@example.com', 'phone' => '9876543210']);
+        $sales = User::factory()->create(['name' => 'Anita', 'project_id' => $project->id, 'last_seen_at' => now()->subMinute()]);
+        $sales->assignRole($role);
+        User::factory()->create(['last_seen_at' => now()->subMinutes(2)]);
+        User::factory()->create(['enable' => false, 'last_seen_at' => now()]);
+        $this->actingAs($admin)->withHeader('X-Requested-With', 'XMLHttpRequest');
+
+        foreach (['admin.users.index', 'admin.employees.index'] as $route) {
+            $list = fn ($filters) => $this->getJson(route($route, $filters + ['start' => 0, 'length' => 10]))->assertOk();
+            $list(['presence' => 'online'])->assertJsonPath('recordsFiltered', 1)->assertJsonPath('data.0.online', true);
+            $list(['presence' => 'offline'])->assertJsonPath('recordsFiltered', 3);
+            $list(['presence' => 'never'])->assertJsonPath('recordsFiltered', 1);
+            $list(['account' => 'disabled'])->assertJsonPath('recordsFiltered', 1);
+            $list(['project_id' => 0])->assertJsonPath('recordsFiltered', 3);
+            $filters = ['account' => 'enabled', 'role_id' => $role->id, 'project_id' => $project->id];
+            $list($filters + ['search' => ['value' => 'Anita']])->assertJsonPath('data.0.name', 'Anita');
+            $list($filters + ['search' => ['value' => 'missing']])->assertJsonPath('recordsFiltered', 0);
+        }
+    }
+
     public function test_employee_directory_has_separate_navigation_and_access_control_is_last(): void
     {
         $admin = User::factory()->create();

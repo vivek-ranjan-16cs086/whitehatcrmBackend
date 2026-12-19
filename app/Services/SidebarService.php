@@ -88,11 +88,13 @@ class SidebarService
             ];
         }
 
-        $menus[] = [
-            'label' => 'Team Chat', 'icon' => 'messages-square', 'badge' => 'messages',
-            'url' => route('admin.chat.index'), 'active' => request()->routeIs('admin.chat.*'),
-            'section' => 'Workspace', 'children' => [],
-        ];
+        if (config('chat.show_in_navigation')) {
+            $menus[] = [
+                'label' => 'Team Chat', 'icon' => 'messages-square', 'badge' => 'messages',
+                'url' => route('admin.chat.index'), 'active' => request()->routeIs('admin.chat.*'),
+                'section' => 'Workspace', 'children' => [],
+            ];
+        }
 
         // Existing web routes only require authentication.
         $menus[] = [

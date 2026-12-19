@@ -95,10 +95,12 @@
             </div>
             @endunless
 
-            <a href="{{ route('admin.chat.index') }}" id="messageIndicator" class="notification-btn message-indicator position-relative text-decoration-none" aria-label="Messages" title="Messages">
-                <i data-lucide="messages-square"></i>
-                <span class="notification-badge" id="messageCount" aria-live="polite"></span>
-            </a>
+            @if (config('chat.show_in_navigation'))
+                <a href="{{ route('admin.chat.index') }}" id="messageIndicator" class="notification-btn message-indicator position-relative text-decoration-none" aria-label="Messages" title="Messages">
+                    <i data-lucide="messages-square"></i>
+                    <span class="notification-badge" id="messageCount" aria-live="polite"></span>
+                </a>
+            @endif
             <!-- Notifications -->
             <div>
 				<a href="{{ route('admin.notifications.index') }}" 

@@ -54,8 +54,28 @@ class UserController extends Controller
 				? $columnSortOrder
 				: 'desc';
 
-			//  SERVICE CALL
+            $request->validate([
+                'presence' => 'nullable|in:online,offline,never',
+                'account' => 'nullable|in:enabled,disabled',
+                'role_id' => 'nullable|integer',
+                'project_id' => 'nullable|integer|min:0',
+            ]);
 			$query = $this->userService->getUsers($request);
+            $cutoff = now()->subMinutes(User::ONLINE_WINDOW_MINUTES);
+            if ($request->presence === 'online') {
+                $query->where('enable', true)->where('last_seen_at', '>', $cutoff);
+            } elseif ($request->presence === 'offline') {
+                $query->where(fn ($q) => $q->where('enable', false)
+                    ->orWhereNull('last_seen_at')->orWhere('last_seen_at', '<=', $cutoff));
+            } elseif ($request->presence === 'never') {
+                $query->whereNull('last_seen_at');
+            }
+            if ($request->filled('account')) {
+                $query->where('enable', $request->account === 'enabled');
+            }
+            if ($request->filled('project_id')) {
+                $query->where('project_id', $request->integer('project_id') ?: null);
+            }
 			
 			$totalRecords = \App\Models\User::count();
 			$totalFiltered = $query->count();
