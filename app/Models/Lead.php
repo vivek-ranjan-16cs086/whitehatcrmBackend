@@ -248,8 +248,8 @@ class Lead extends Model
     public function scopeDueForFollowUpReminder(Builder $query, CarbonInterface $now): Builder
     {
         return $this->pendingAssignedFollowUps($query)
-            ->where('follow_up_date', '>', $now)
-            ->where('follow_up_date', '<=', $now->copy()->addMinutes(30));
+            ->where('follow_up_date', '>', $now->copy()->subMinute())
+            ->where('follow_up_date', '<=', $now);
     }
 
     private function pendingAssignedFollowUps(Builder $query): Builder

@@ -126,7 +126,7 @@ class LeadMutationAuthorizationTest extends TestCase
 
         $this->artisan('crm:due-followup-reminder')->assertSuccessful();
         $this->assertDatabaseCount('notifications', 0);
-        $this->travel(1)->minute();
+        $this->travel(31)->minutes();
         $this->artisan('crm:due-followup-reminder')->assertSuccessful();
         $this->artisan('crm:due-followup-reminder')->assertSuccessful();
         $this->assertDatabaseCount('notifications', 1);

@@ -125,7 +125,7 @@ class ApiHomeTest extends TestCase
                 'user_id' => $admin->id, 'lead_id' => $lead->id, 'event_type' => $type,
             ]);
         }
-        $lead->update(['status' => 'follow_up', 'follow_up_date' => now()->addMinutes(20)]);
+        $lead->update(['status' => 'follow_up', 'follow_up_date' => now()]);
         $this->actingAs($admin->refresh(), 'api')->postJson('/api/v1/heartbeat')->assertOk()
             ->assertJsonPath('reminders.0.id', $lead->id);
         $this->getJson('/api/v1/heartbeat')->assertOk()->assertJsonPath('data.0.is_online', true);

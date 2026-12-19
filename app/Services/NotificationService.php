@@ -132,7 +132,7 @@ class NotificationService
 
             $notification = Notification::create([
                 'user_id' => $recipient->id,
-                'title' => 'Upcoming Lead Follow-up',
+                'title' => 'Lead Follow-up Due Now',
                 'message' => sprintf('Follow up with %s at %s.', Str::limit($lead->name, 50), $lead->follow_up_date->format('g:i A')),
                 'type' => Notification::DUE_FOLLOWUP_LEADS,
                 'data' => $data,

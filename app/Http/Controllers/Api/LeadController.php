@@ -1219,7 +1219,10 @@ class LeadController extends BaseController
 			$notification = Notification::where('user_id', $userId)
 				->where('type', Notification::DUE_FOLLOWUP_LEADS)
 				->findOrFail($input['notification_id']);
-			$query = Lead::dueForFollowUpReminder($notification->created_at);
+			$leadId = $notification->data['leadId'] ?? null;
+			$query = $leadId
+				? Lead::whereKey($leadId)
+				: Lead::dueForFollowUpReminder($notification->created_at);
 		} else {
 			$from = now()->toImmutable();
 			$query = Lead::dueForFollowUp($from, isset($input['window_hours']) ? $from->addHours(12) : $from->addMinutes(30));

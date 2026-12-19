@@ -12,12 +12,12 @@ class DueFollowUpReminder extends Command
 {
     protected $signature = 'crm:due-followup-reminder';
 
-    protected $description = 'Remind assignees 30 minutes before follow-ups and expire past follow-ups';
+    protected $description = 'Remind assignees when follow-ups are due and expire past follow-ups';
 
     public function handle(NotificationService $notifications): int
     {
         $now = now()->toImmutable();
-        $expired = Lead::where('status', 'follow_up')->where('follow_up_date', '<', $now);
+        $expired = Lead::where('status', 'follow_up')->where('follow_up_date', '<=', $now->subMinute());
 
         (clone $expired)->select('id')->eachById(function (Lead $candidate) use ($expired) {
             DB::transaction(function () use ($expired, $candidate) {

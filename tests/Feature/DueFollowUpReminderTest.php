@@ -20,11 +20,11 @@ class DueFollowUpReminderTest extends TestCase
         $salesperson = User::factory()->create();
         $lead = $this->lead($salesperson, 0, 'follow_up');
         $lead->update(['follow_up_date' => now()->addMinutes(30)]);
-        $this->lead($salesperson, 1);
-        $this->lead($salesperson, 0);
-        $this->lead($salesperson, 0, 'follow_up_complete')->update(['follow_up_date' => now()->addMinutes(20)]);
+        $this->lead($salesperson, 2);
+        $this->lead($salesperson, -1);
+        $this->lead($salesperson, 0, 'follow_up_complete')->update(['follow_up_date' => now()->addMinutes(30)]);
         $disabled = User::factory()->create(['enable' => false]);
-        $this->lead($disabled, 0)->update(['follow_up_date' => now()->addMinutes(20)]);
+        $this->lead($disabled, 0)->update(['follow_up_date' => now()->addMinutes(30)]);
 
         $this->mock(FirebaseNotificationService::class)
             ->shouldReceive('sendToUser')
@@ -36,14 +36,21 @@ class DueFollowUpReminderTest extends TestCase
                 && count(json_decode($data['leads'], true)) === 1);
 
         $this->artisan('crm:due-followup-reminder')->assertSuccessful();
+        $this->assertDatabaseCount('notifications', 0);
+        $this->travel(1799)->seconds();
+        $this->artisan('crm:due-followup-reminder')->assertSuccessful();
+        $this->assertDatabaseCount('notifications', 0);
+        $this->travel(1)->second();
+        $this->artisan('crm:due-followup-reminder')->assertSuccessful();
         $notification = Notification::sole();
-        $this->assertSame(now()->addMinutes(30)->toIso8601String(), $notification->data['follow_up_date']);
+        $this->assertSame(now()->toIso8601String(), $notification->data['follow_up_date']);
         $notification->delete();
-        $this->travel(1)->minute();
+        $this->travel(10)->seconds();
         $this->artisan('crm:due-followup-reminder')->assertSuccessful();
 
         $this->assertDatabaseCount('notifications', 1);
         $lead->update(['follow_up_date' => now()->addMinutes(30)]);
+        $this->travel(1815)->seconds();
         $this->artisan('crm:due-followup-reminder')->assertSuccessful();
         $this->assertDatabaseCount('notifications', 2);
     }
@@ -70,7 +77,7 @@ class DueFollowUpReminderTest extends TestCase
             'event_type' => 'FOLLOW_UP_EXPIRED',
             'follow_up_date' => $past->follow_up_date->toDateTimeString(),
         ]);
-        $this->assertDatabaseCount('notifications', 0);
+        $this->assertDatabaseCount('notifications', 1);
     }
 
     public function test_api_returns_all_of_the_callers_due_leads_in_a_rolling_window(): void
@@ -94,7 +101,7 @@ class DueFollowUpReminderTest extends TestCase
             ->assertJsonPath('data.leads.0.id', $first->id);
     }
 
-    public function test_api_uses_the_callers_notification_time_for_the_thirty_minute_window(): void
+    public function test_api_returns_the_lead_from_the_callers_notification(): void
     {
         $this->travelTo(now()->setDate(2026, 11, 24)->setTime(13, 0));
         $user = User::factory()->create();
@@ -118,6 +125,7 @@ class DueFollowUpReminderTest extends TestCase
             'email' => 'lead@example.com',
         ]);
         $inside->leadResponses()->create(['user_id' => $user->id, 'note' => 'Call after lunch']);
+        $notification->update(['data' => ['leadId' => (string) $inside->id]]);
         $end = $this->lead($user, 0);
         $end->update(['follow_up_date' => now()->addMinutes(30)]);
         $this->lead($user, 0)->update(['follow_up_date' => now()->addMinutes(31)]);
@@ -128,13 +136,12 @@ class DueFollowUpReminderTest extends TestCase
         $url = '/api/v1/due_followup_leads?notification_id=';
         $this->actingAs($user, 'api')->getJson($url.$notification->id)
             ->assertOk()
-            ->assertJsonCount(2, 'data.leads')
+            ->assertJsonCount(1, 'data.leads')
             ->assertJsonPath('data.leads.0.id', $inside->id)
             ->assertJsonPath('data.leads.0.phone', '9876543210')
             ->assertJsonPath('data.leads.0.email', 'lead@example.com')
             ->assertJsonPath('data.leads.0.assigned_to.name', $user->name)
-            ->assertJsonPath('data.leads.0.notes.0.note', 'Call after lunch')
-            ->assertJsonPath('data.leads.1.id', $end->id);
+            ->assertJsonPath('data.leads.0.notes.0.note', 'Call after lunch');
         $this->getJson($url.$otherNotification->id)->assertNotFound();
         $this->getJson($url.'invalid')->assertUnprocessable();
     }
