@@ -17,6 +17,10 @@ class DueFollowUpReminder extends Command
     public function handle(NotificationService $notifications): int
     {
         $now = now()->toImmutable();
+        // Catch a delayed scheduler run before expiry removes the lead from eligibility.
+        Lead::dueForFollowUpReminder($now)
+            ->select('id')->eachById(fn (Lead $lead) => $notifications->sendDueFollowUpNotification($lead->id, $now));
+
         $expired = Lead::where('status', 'follow_up')->where('follow_up_date', '<=', $now->subMinute());
 
         (clone $expired)->select('id')->eachById(function (Lead $candidate) use ($expired) {
@@ -37,9 +41,6 @@ class DueFollowUpReminder extends Command
                 ]);
             });
         });
-
-        Lead::dueForFollowUpReminder($now)
-            ->select('id')->eachById(fn (Lead $lead) => $notifications->sendDueFollowUpNotification($lead->id, $now));
 
         return self::SUCCESS;
     }

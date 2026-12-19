@@ -14,6 +14,20 @@ class DueFollowUpReminderTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_late_scheduler_sends_once_before_expiring_a_recent_follow_up(): void
+    {
+        $this->freezeTime();
+        $user = User::factory()->create();
+        $lead = $this->lead($user, 0, 'follow_up');
+        $this->lead($user, 0, 'follow_up')->update(['follow_up_date' => now()->subMinutes(6)]);
+        $this->mock(FirebaseNotificationService::class)->shouldReceive('sendToUser')->once();
+        $this->travel(90)->seconds();
+        $this->artisan('crm:due-followup-reminder')->assertSuccessful();
+        $this->artisan('crm:due-followup-reminder')->assertSuccessful();
+        $this->assertSame((string) $lead->id, Notification::sole()->data['leadId']);
+        $this->assertSame('follow_up_expired', $lead->fresh()->status);
+    }
+
     public function test_reminder_is_sent_once_per_assignee_and_scheduled_time(): void
     {
         $this->travelTo(now()->setDate(2026, 11, 24)->setTime(18, 11));

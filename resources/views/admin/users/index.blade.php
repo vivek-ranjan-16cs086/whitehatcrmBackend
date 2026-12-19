@@ -24,6 +24,11 @@
                 <input id="employeeSearch" type="search" class="form-control form-control-sm" placeholder="Search employees" aria-label="Search employees">
                 <button type="button" class="btn btn-outline-secondary btn-sm" title="Refresh employees" aria-label="Refresh employees" onclick="$('#users-table').DataTable().ajax.reload(null, false)"><i class="bi bi-arrow-clockwise"></i></button>
             @endif
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="collapse"
+                    data-bs-target="#userFilters" aria-controls="userFilters" aria-expanded="false">
+                <i class="bi bi-funnel me-1" aria-hidden="true"></i>Filters
+                <span id="activeFilterCount" class="badge bg-primary"></span>
+            </button>
             <button type="button"
                     class="btn btn-primary btn-sm text-nowrap flex-shrink-0"
                     onclick="openUserModal()">
@@ -34,7 +39,8 @@
         </div>
 
         <div class="card-body">
-            <div id="userFilters" class="row g-2 mb-3 align-items-end">
+            <div id="userFilters" class="collapse">
+            <div class="row g-2 mb-3 align-items-end">
                 <div class="col-6 col-lg">
                     <label class="form-label small mb-1" for="presenceFilter">Presence</label>
                     <select class="form-select form-select-sm" id="presenceFilter" name="presence">
@@ -74,6 +80,8 @@
                 <div class="col-auto">
                     <button type="button" class="btn btn-sm btn-outline-secondary" id="resetUserFilters">Reset filters</button>
                 </div>
+            </div>
+
             </div>
 
             <table id="users-table" class="table table-striped">
@@ -1044,9 +1052,13 @@ complete: function() {
 
                 type: 'GET',
                 data: function (params) {
+                    let count = 0;
                     $('#userFilters select').each(function () {
-                        if (this.value) params[this.name] = this.value;
+                        if (!this.value) return;
+                        params[this.name] = this.value;
+                        count++;
                     });
+                    $('#activeFilterCount').text(count || '');
                 }
 
             },
