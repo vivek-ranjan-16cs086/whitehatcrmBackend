@@ -9,7 +9,6 @@ use App\Models\LeadTimelineEvent;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 
 class LeadDetailsController extends Controller
 {
@@ -152,8 +151,6 @@ class LeadDetailsController extends Controller
     {
         $admin = $this->authorizeLead($request, $lead);
         abort_unless((int) $response->lead_id === (int) $lead->id && LeadResponse::visibleTo($request->user())->whereKey($response->id)->exists(), 404);
-        abort_unless($response->call_recording && str_starts_with($response->call_recording, 'call_recordings/') && Storage::disk('public')->exists($response->call_recording), 404);
-
-        return Storage::disk('public')->response($response->call_recording, null, ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
+        return $response->streamRecording();
     }
 }

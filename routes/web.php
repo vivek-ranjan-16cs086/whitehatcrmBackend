@@ -33,6 +33,9 @@ Route::get('logout', [LoginController::class, 'logout'])->name('logout')->middle
 Route::get('/dashboard', fn() => redirect()->route('dashboard'));
 
 Route::middleware(['auth','no-cache'])->group(function () {
+    Route::get('admin/teams', [Admin\TeamController::class, 'index'])->name('admin.teams.index');
+    Route::get('admin/teams/{team}/responses/{response}/recording', [Admin\TeamController::class, 'recording'])->name('admin.teams.recording');
+    Route::get('admin/teams/{team}/activity', [Admin\TeamController::class, 'activity'])->name('admin.teams.activity');
     Route::post('/device/register', [\App\Http\Controllers\DeviceController::class, 'register']);
     Route::post('/device/unregister', [\App\Http\Controllers\DeviceController::class, 'unregister']);
 	
@@ -128,7 +131,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'super-admin','no-ca
     Route::resource('users', Admin\UserController::class);
     Route::resource('employees', Admin\UserController::class)->only(['index', 'store', 'update'])->parameters(['employees' => 'user']);
 	Route::get('users/delete/{user}', [UserController::class, 'destroy']);
-    Route::resource('teams', Admin\TeamController::class)->only(['index', 'store', 'update', 'destroy']);
+    Route::resource('teams', Admin\TeamController::class)->only(['store', 'update', 'destroy']);
     Route::resource('roles', Admin\RoleController::class);
 	Route::get('roles/delete/{role}', [RoleController::class, 'destroy']);
     Route::get('permissions', [Admin\PermissionController::class, 'index'])->name('permissions.index');

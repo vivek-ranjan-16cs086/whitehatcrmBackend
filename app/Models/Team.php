@@ -13,6 +13,11 @@ class Team extends Model
         return $this->belongsTo(Project::class);
     }
 
+    public function members()
+    {
+        return $this->belongsToMany(User::class);
+    }
+
     public function teamLead()
     {
         return $this->belongsTo(User::class, 'team_lead_id');

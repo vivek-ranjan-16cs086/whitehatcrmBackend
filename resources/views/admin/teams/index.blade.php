@@ -59,8 +59,11 @@
                         </div>
                     </dl>
                     <div class="team-card-actions">
+                        @if($team->project_id)
+                            <a class="btn btn-sm btn-outline-primary" href="{{ route('admin.teams.activity', $team) }}">Activity ({{ $team->members->count() }})</a>
+                        @endif
                         <button type="button" class="btn btn-sm btn-outline-secondary js-edit-team" aria-label="Edit {{ $team->name }}"
-                            data-team="{{ json_encode($team->only('name', 'project_id', 'team_lead_id')) }}" data-url="{{ route('admin.teams.update', $team) }}"
+                            data-team="{{ json_encode($team->only('name', 'project_id', 'team_lead_id') + ['members' => $team->members->modelKeys()]) }}" data-url="{{ route('admin.teams.update', $team) }}"
                             data-bs-toggle="modal" data-bs-target="#teamModal">
                             <i class="bi bi-pencil me-1" aria-hidden="true"></i> Edit
                         </button>
@@ -127,6 +130,22 @@
                         @endforeach
                     </select>
                 </div>
+                <fieldset class="mt-3">
+                    <legend class="fs-6">Salespeople</legend>
+                    <input type="hidden" name="sync_members" value="1">
+                    <div class="border rounded p-2 overflow-auto" style="max-height: 12rem">
+                        @forelse($users as $person)
+                            @unless($person->hasRole('super-admin', 'web'))
+                                <label class="d-block py-1">
+                                    <input type="checkbox" name="members[]" value="{{ $person->id }}">
+                                    {{ $person->name }} ({{ $person->email }})
+                                </label>
+                            @endunless
+                        @empty
+                            No salespeople available.
+                        @endforelse
+                    </div>
+                </fieldset>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
@@ -167,6 +186,9 @@
         const team = button?.dataset.team ? JSON.parse(button.dataset.team) : null;
 
         teamForm.reset();
+        teamForm.querySelectorAll('[name="members[]"]').forEach(input => {
+            input.checked = team?.members.map(String).includes(input.value) ?? false;
+        });
         teamForm.action = team ? button.dataset.url : teamStoreUrl;
         document.getElementById('teamMethod').value = team ? 'PUT' : 'POST';
         document.getElementById('teamModalTitle').textContent = team ? 'Edit Team' : 'Add Team';

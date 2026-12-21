@@ -46,6 +46,11 @@ class LeadTimelineEvent extends Model
 		'follow_up_date' => 'datetime',
 	];
 
+    public function lead()
+    {
+        return $this->belongsTo(Lead::class);
+    }
+
     public function leadResponse()
     {
         return $this->belongsTo(LeadResponse::class);

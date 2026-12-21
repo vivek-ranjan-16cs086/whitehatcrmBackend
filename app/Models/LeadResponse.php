@@ -42,6 +42,16 @@ class LeadResponse extends Model
 		return $this->belongsTo(User::class);
 	}
 
+    public function streamRecording()
+    {
+        $disk = \Illuminate\Support\Facades\Storage::disk('public');
+        $path = $this->call_recording;
+        abort_unless($path && str_starts_with($path, 'call_recordings/')
+            && !str_contains($path, '..') && $disk->exists($path), 404);
+
+        return $disk->response($path, null, ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
+    }
+
 	public function lead()
 	{
 		return $this->belongsTo(Lead::class);

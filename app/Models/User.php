@@ -123,9 +123,16 @@ class User extends Authenticatable implements JWTSubject
 		);
 	}
 
+    public function ledTeams()
+    {
+        return $this->hasMany(Team::class, 'team_lead_id');
+    }
+
 	public function canViewAllLeads(): bool
 	{
-		return $this->hasCrmPermission('view_team.lead');
+		// Global visibility also authorizes updates in legacy lead endpoints.
+		return $this->hasRole('super-admin', 'web')
+			|| ($this->hasCrmPermission('view_team.lead') && !$this->ledTeams()->exists());
 	}
 	
 }

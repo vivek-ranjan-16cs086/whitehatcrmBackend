@@ -26,6 +26,8 @@ class SidebarService
                 'active' => request()->routeIs('admin.employees.*'),
                 'section' => 'Overview', 'children' => [],
             ];
+        }
+        if ($user->hasRole('super-admin', 'web') || $user->ledTeams()->exists()) {
             $menus[] = [
                 'label' => 'Team Management', 'icon' => 'users-round',
                 'url' => route('admin.teams.index'),
