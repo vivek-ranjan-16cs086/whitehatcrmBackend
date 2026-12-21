@@ -1,0 +1,70 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Models\Team;
+use App\Services\TeamActivity;
+use Illuminate\Http\Request;
+
+class TeamController extends BaseController
+{
+    public function index(Request $request)
+    {
+        $user = $request->user();
+        $admin = $user->hasRole('super-admin', 'web');
+        $teams = ($admin ? Team::query() : $user->ledTeams())
+            ->with(['project:id,name', 'teamLead:id,name', 'members' => fn ($members) => $members
+                ->whereDoesntHave('roles', fn ($q) => $q->where('name', 'super-admin'))
+                ->select('users.id', 'users.name')->orderBy('name')])
+            ->orderBy('name')->get();
+        if (!$admin && $teams->isEmpty()) {
+            return $this->sendError('Team access required.', null, 403);
+        }
+
+        return $this->sendResponse('Teams retrieved.', [
+            'read_only' => !$admin,
+            'teams' => $teams->map(fn ($team) => [
+                'id' => $team->id,
+                'name' => $team->name,
+                'project' => $team->project,
+                'team_lead' => $team->teamLead?->only('id', 'name'),
+                'members' => $team->members->map(fn ($member) => $member->only('id', 'name')),
+            ]),
+        ]);
+    }
+
+    public function activity(Request $request, Team $team, TeamActivity $activity)
+    {
+        ['tab' => $tab, 'rows' => $rows, 'names' => $names] = $activity->activity($request, $team);
+        $items = $rows->getCollection()->map(function ($row) use ($tab, $team, $names) {
+            $member = match ($tab) {
+                'leads' => $row->assigned_to,
+                'assignments' => $row->assigned_to_user_id,
+                default => $row->user_id,
+            };
+            $lead = $tab === 'leads' ? $row : $row->lead;
+            return [
+                'id' => $row->id,
+                'member_id' => (int) $member,
+                'member_name' => $names[$member] ?? null,
+                'lead_id' => $lead?->id,
+                'lead_name' => $lead?->name,
+                'created_at' => $row->created_at,
+            ] + match ($tab) {
+                'leads' => $row->only('status', 'type', 'visit_status', 'visit_date', 'follow_up_date'),
+                'responses' => [
+                    'note' => $row->note,
+                    'recording_url' => $row->call_recording ? route('api.teams.recording', [$team, $row]) : null,
+                ],
+                default => ['message' => $row->displayMessage()]
+                    + $row->only('event_type', 'call_outcome', 'phone', 'follow_up_date', 'lead_response_id'),
+            };
+        });
+
+        return $this->sendResponse('Team activity retrieved.', [
+            'team_id' => $team->id, 'tab' => $tab, 'items' => $items,
+            'current_page' => $rows->currentPage(), 'last_page' => $rows->lastPage(),
+            'per_page' => $rows->perPage(), 'total' => $rows->total(),
+        ]);
+    }
+}

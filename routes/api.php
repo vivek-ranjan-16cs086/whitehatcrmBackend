@@ -22,6 +22,12 @@ Route::prefix('v1')->group(function () {
     Route::post('/check-email', [AuthController::class, 'checkEmail']);	
 
     Route::middleware('auth:api')->group(function () {
+        Route::prefix('teams')->group(function () {
+            Route::get('/', [\App\Http\Controllers\Api\TeamController::class, 'index']);
+            Route::get('{team}/activity', [\App\Http\Controllers\Api\TeamController::class, 'activity']);
+            Route::get('{team}/responses/{response}/recording', [\App\Services\TeamActivity::class, 'recording'])
+                ->name('api.teams.recording');
+        });
         Route::post('/device/register', [\App\Http\Controllers\DeviceController::class, 'register']);
         Route::post('/device/unregister', [\App\Http\Controllers\DeviceController::class, 'unregister']);
         Route::post('/logout', [AuthController::class, 'logout']);
@@ -94,7 +100,6 @@ Route::prefix('v1')->group(function () {
 			Route::post('/shuffle-leads', [LeadController::class, 'shuffleLeads']);
 			Route::post('/leads/{leadId}/comments', [EventController::class, 'addComment']);
 			Route::post('/leads/{leadId}/calls', [EventController::class, 'addCall']);
-			Route::post('/leads/{leadId}/assign', [EventController::class, 'assignLead']);
 		});
 
 		Route::middleware('api-lead-permission:create.lead')->group(function () {
@@ -121,6 +126,7 @@ Route::prefix('v1')->group(function () {
         Route::post('/users/{id}', [ApiController::class, 'updateUser']);
         Route::delete('/users/{id}', [ApiController::class, 'deleteUser']);
 		Route::get('/all-users', [ApiController::class, 'getAllUsers']);
+		Route::post('/leads/{leadId}/assign', [LeadController::class, 'assignLead'])->whereNumber('leadId');
 		Route::post('/assign-lead', [LeadController::class, 'assignLead']);
     });
 	

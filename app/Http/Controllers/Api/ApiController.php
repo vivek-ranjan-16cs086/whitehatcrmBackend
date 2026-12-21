@@ -38,6 +38,9 @@ class ApiController extends BaseController
             if ($user->hasRole('super-admin')) {
                 $menus[] = 'User Management';
             }
+            if ($user->hasRole('super-admin', 'web') || $user->ledTeams()->exists()) {
+                $menus[] = 'Team Management';
+            }
 
             if ($user->hasCrmPermission('view.lead')) {
                 $menus[] = 'Follow-up Monitor';

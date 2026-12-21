@@ -60,6 +60,7 @@ class ApiHomeTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.total_leads', $cards['total_leads']);
         $this->assertSame(1, $cards['followups']);
+        $this->assertSame('Follow ups', array_column($response->json('data.cards'), 'label', 'key')['followups']);
         $this->assertArrayNotHasKey('unassigned_leads', $cards);
         $this->assertSame(0, $cards['expired_leads']);
     }

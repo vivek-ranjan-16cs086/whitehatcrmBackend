@@ -42,7 +42,7 @@ class DashboardMetrics
             ...($team ? [['key' => 'unassigned_leads', 'label' => 'Unassigned Leads', 'value' => $total - $assigned]] : []),
             ...(!$team ? [['key' => 'booked_leads', 'label' => 'Booked Leads', 'value' => $booked]] : []),
             ['key' => 'active_leads', 'label' => 'Active Leads', 'value' => $active],
-            ['key' => 'followups', 'label' => 'Pending Follow-ups', 'value' => (int) $statusCounts->get('follow_up', 0)],
+            ['key' => 'followups', 'label' => 'Follow ups', 'value' => (int) $statusCounts->get('follow_up', 0)],
             ['key' => 'expired_leads', 'label' => 'Expired Follow-ups', 'value' => (int) $statusCounts->get('follow_up_expired', 0)],
             ...($team ? [['key' => 'booked_leads', 'label' => 'Booked Leads', 'value' => $booked]] : []),
             ['key' => 'performance_percentage', 'label' => 'Performance & Ranking', 'value' => $conversion],

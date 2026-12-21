@@ -267,6 +267,9 @@ class LeadController extends BaseController
 	//assign leads to a user
 	public function assignLead(Request $request, NotificationService $notificationService)
 	{
+        if ($request->route('leadId') !== null) {
+            $request->merge(['lead_id' => $request->route('leadId')]);
+        }
 		try {
 			// Validation
 			$validated = $request->validate([

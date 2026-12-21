@@ -4,9 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Project;
-use App\Models\Lead;
-use App\Models\LeadResponse;
-use App\Models\LeadTimelineEvent;
+use App\Services\TeamActivity;
 use Illuminate\Support\Facades\DB;
 use App\Models\Team;
 use App\Models\User;
@@ -39,54 +37,9 @@ class TeamController extends Controller
         ]);
     }
 
-    private function authorizeTeam(Request $request, Team $team): void
+    public function activity(Request $request, Team $team, TeamActivity $activity)
     {
-        abort_unless($request->user()->hasRole('super-admin', 'web')
-            || $request->user()->ledTeams()->whereKey($team->id)->exists(), 404);
-        abort_unless($team->project_id, 404);
-    }
-
-    public function recording(Request $request, Team $team, LeadResponse $response)
-    {
-        $this->authorizeTeam($request, $team);
-        abort_unless($response->user_id && $team->members()->withoutRole('super-admin')->whereKey($response->user_id)->exists()
-            && $response->lead()->where('project_id', $team->project_id)->exists(), 404);
-
-        return $response->streamRecording();
-    }
-
-    public function activity(Request $request, Team $team)
-    {
-        $this->authorizeTeam($request, $team);
-
-        $filters = $request->validate([
-            'member' => 'nullable|integer',
-            'tab' => 'nullable|in:timeline,calls,responses,assignments,leads',
-        ]);
-        $tab = $filters['tab'] ?? 'timeline';
-        $members = $team->members()->withoutRole('super-admin')->orderBy('name')->get(['users.id', 'name']);
-        $ids = $members->modelKeys();
-        if (isset($filters['member'])) {
-            abort_unless(in_array((int) $filters['member'], $ids, true), 404);
-            $ids = [(int) $filters['member']];
-        }
-
-        $leads = Lead::where('project_id', $team->project_id);
-        if ($tab === 'leads') {
-            $query = $leads->whereIn('assigned_to', $ids);
-        } else {
-            $query = match ($tab) {
-                'responses' => LeadResponse::whereIn('user_id', $ids),
-                'assignments' => LeadTimelineEvent::whereIn('assigned_to_user_id', $ids)->where('event_type', 'TRANSFER'),
-                'calls' => LeadTimelineEvent::whereIn('user_id', $ids)->where('event_type', 'CALL'),
-                default => LeadTimelineEvent::whereIn('user_id', $ids),
-            };
-            $query->whereIn('lead_id', $leads->select('id'))->with('lead:id,name');
-        }
-        $rows = $query->latest()->orderByDesc('id')->paginate(25)->withQueryString();
-        $names = $members->pluck('name', 'id');
-
-        return view('admin.teams.activity', compact('team', 'members', 'names', 'rows', 'tab'));
+        return view('admin.teams.activity', $activity->activity($request, $team));
     }
 
     private function saveTeam(Request $request, Team $team): void
