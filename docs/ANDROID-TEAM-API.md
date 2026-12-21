@@ -6,7 +6,21 @@ The Android sidebar at `POST /api/v1/sidebar` includes **Team Management** for s
 
 ## Teams and salespeople
 
-`GET /api/v1/teams` returns `data.read_only` and `data.teams`. Each team has an ID, name, project, team_lead and members. Each member has an ID and name. Hide edit and assignment actions when read_only is true. Superadmins can use existing lead update and assignment endpoints. Roster management remains in the web dashboard.
+`GET /api/v1/teams` returns `data.read_only` and `data.teams`. Each team has an ID, name, project, team_lead and members. Each member has an ID and name. Hide edit and assignment actions when read_only is true. Superadmins can use existing lead update and assignment endpoints.
+
+Only superadmins can change teams. Replace 12 with the team ID.
+
+- `POST /api/v1/teams` creates a team and returns 201 with `data.id`.
+- `POST /api/v1/teams/12/update` updates a team and returns 200.
+- `POST /api/v1/teams/12/delete` or `DELETE /api/v1/teams/12` deletes a team and returns 200.
+
+Create and update require the first three fields in this example.
+
+```json
+{"name":"East sales","project_id":3,"team_lead_id":8,"members":[10,11]}
+```
+
+Include `members` to replace the roster, send `[]` to clear it, or omit it to keep existing members. Exclude the team lead and superadmins.
 
 Skip activity requests for teams whose project is null. An empty members array means the roster is empty.
 

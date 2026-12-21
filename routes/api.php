@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\LeadController;
 use App\Http\Controllers\Api\ApiController;
 use App\Http\Controllers\Api\ProjectController;
 use App\Http\Controllers\Api\TargetController;
+use App\Http\Controllers\Api\TeamController;
 use App\Http\Controllers\Api\EventController;
 use App\Http\Controllers\Api\HomeController;
 use Illuminate\Support\Facades\Route;
@@ -23,8 +24,12 @@ Route::prefix('v1')->group(function () {
 
     Route::middleware('auth:api')->group(function () {
         Route::prefix('teams')->group(function () {
-            Route::get('/', [\App\Http\Controllers\Api\TeamController::class, 'index']);
-            Route::get('{team}/activity', [\App\Http\Controllers\Api\TeamController::class, 'activity']);
+            Route::get('/', [TeamController::class, 'index']);
+            Route::post('/', [TeamController::class, 'store']);
+            Route::post('{team}/update', [TeamController::class, 'update']);
+            Route::post('{team}/delete', [TeamController::class, 'destroy']);
+            Route::delete('{team}', [TeamController::class, 'destroy']);
+            Route::get('{team}/activity', [TeamController::class, 'activity']);
             Route::get('{team}/responses/{response}/recording', [\App\Services\TeamActivity::class, 'recording'])
                 ->name('api.teams.recording');
         });

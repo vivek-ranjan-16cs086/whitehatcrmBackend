@@ -5,7 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Project;
 use App\Services\TeamActivity;
-use Illuminate\Support\Facades\DB;
+use App\Services\TeamWriter;
 use App\Models\Team;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -42,37 +42,15 @@ class TeamController extends Controller
         return view('admin.teams.activity', $activity->activity($request, $team));
     }
 
-    private function saveTeam(Request $request, Team $team): void
-    {
-        $data = $request->validate([
-            'name' => 'required|string|max:255',
-            'project_id' => 'required|integer|exists:projects,id',
-            'team_lead_id' => 'required|integer|exists:users,id',
-            'members' => 'array',
-            'members.*' => 'integer|distinct|different:team_lead_id|exists:users,id',
-        ]);
-        $ids = $data['members'] ?? [];
-        unset($data['members']);
-        if (User::whereKey($ids)->role('super-admin')->exists()) {
-            throw \Illuminate\Validation\ValidationException::withMessages(['members' => 'Select salespeople only.']);
-        }
-        DB::transaction(function () use ($team, $data, $ids, $request) {
-            $team->fill($data)->save();
-            if ($request->has('members') || $request->boolean('sync_members')) {
-                $team->members()->sync($ids);
-            }
-        });
-    }
-
     public function store(Request $request)
     {
-        $this->saveTeam($request, new Team());
+        app(TeamWriter::class)->save($request, new Team());
         return redirect()->route('admin.teams.index')->with('success', 'Team created successfully.');
     }
 
     public function update(Request $request, Team $team)
     {
-        $this->saveTeam($request, $team);
+        app(TeamWriter::class)->save($request, $team);
         return redirect()->route('admin.teams.index')->with('success', 'Team updated successfully.');
     }
 

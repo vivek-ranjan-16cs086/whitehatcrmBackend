@@ -4,10 +4,36 @@ namespace App\Http\Controllers\Api;
 
 use App\Models\Team;
 use App\Services\TeamActivity;
+use App\Services\TeamWriter;
 use Illuminate\Http\Request;
 
 class TeamController extends BaseController
 {
+    public function store(Request $request, TeamWriter $writer)
+    {
+        abort_unless($request->user()->hasRole('super-admin', 'web'), 403);
+        $team = new Team();
+        $writer->save($request, $team);
+
+        return $this->sendResponse('Team created.', $team, 201);
+    }
+
+    public function update(Request $request, Team $team, TeamWriter $writer)
+    {
+        abort_unless($request->user()->hasRole('super-admin', 'web'), 403);
+        $writer->save($request, $team);
+
+        return $this->sendResponse('Team updated.', $team);
+    }
+
+    public function destroy(Request $request, Team $team)
+    {
+        abort_unless($request->user()->hasRole('super-admin', 'web'), 403);
+        $team->delete();
+
+        return $this->sendResponse('Team deleted.');
+    }
+
     public function index(Request $request)
     {
         $user = $request->user();

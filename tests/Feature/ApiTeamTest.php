@@ -41,6 +41,10 @@ class ApiTeamTest extends TestCase
         LeadResponse::create(['lead_id' => $lead->id, 'user_id' => $seller->id, 'note' => 'Interested', 'call_recording' => $path]);
 
         $this->withToken(JWTAuth::fromUser($manager));
+        $this->postJson('/api/v1/teams')->assertForbidden();
+        $this->postJson("/api/v1/teams/{$team->id}/update")->assertForbidden();
+        $this->postJson("/api/v1/teams/{$team->id}/delete")->assertForbidden();
+        $this->deleteJson("/api/v1/teams/{$team->id}")->assertForbidden();
         $this->postJson('/api/v1/sidebar')->assertJsonFragment(['Team Management']);
         $this->getJson('/api/v1/teams')->assertOk()->assertJsonCount(1, 'data.teams')
             ->assertJsonPath('data.read_only', true)->assertJsonPath('data.teams.0.members.0.id', $seller->id);
@@ -60,6 +64,28 @@ class ApiTeamTest extends TestCase
         $team->members()->detach();
         $this->getJson($audio)->assertNotFound();
         $this->getJson($url)->assertJsonPath('data.total', 0);
+    }
+
+    public function test_admin_manages_teams(): void
+    {
+        [$admin, $lead, $seller] = User::factory()->count(3)->create();
+        $admin->assignRole(Role::findOrCreate('super-admin', 'web'));
+        $project = Project::create(['name' => 'East', 'email' => 'east@example.test', 'phone' => '1234567890']);
+        $this->withToken(JWTAuth::fromUser($admin));
+        $url = '/api/v1/teams';
+        $data = ['name' => 'East', 'project_id' => $project->id, 'team_lead_id' => $lead->id];
+        $this->postJson($url, $data + ['members' => [$admin->id]])->assertStatus(422);
+        $id = $this->postJson($url, $data + ['members' => [$seller->id]])->assertCreated()->json('data.id');
+        $data['name'] = 'New team';
+        $this->postJson("$url/$id/update", $data)->assertOk()->assertJsonPath('data.name', 'New team');
+        $this->assertTrue(Team::findOrFail($id)->members->contains($seller));
+        $this->postJson("$url/$id/update", $data + ['members' => []])->assertOk();
+        $this->assertCount(0, Team::findOrFail($id)->members);
+        $this->postJson("$url/$id/delete")->assertOk();
+        $this->assertDatabaseMissing('teams', ['id' => $id]);
+        $other = Team::create($data);
+        $this->deleteJson("$url/$other->id")->assertOk();
+        $this->assertModelMissing($other);
     }
 
     public function test_admin_sees_all_teams(): void
