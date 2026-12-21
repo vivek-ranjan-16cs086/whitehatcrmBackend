@@ -46,7 +46,7 @@
     },
     {
       "name": "Team Management",
-      "description": "Read team rosters, activity and call recordings using a bearer JWT."
+      "description": "View rosters, activity and recordings. Superadmins can create, update and delete teams."
     },
     {
       "name": "Users"
@@ -4564,6 +4564,156 @@
             "description": "The user is neither a team lead nor a superadmin."
           }
         }
+      },
+      "post": {
+        "tags": [
+          "Team Management"
+        ],
+        "summary": "Create a team",
+        "operationId": "createTeam",
+        "description": "Superadmins only.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TeamInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Team created successfully."
+          },
+          "401": {
+            "description": "Missing or invalid bearer token."
+          },
+          "403": {
+            "description": "Superadmin access required."
+          },
+          "422": {
+            "description": "Invalid team details or members."
+          }
+        }
+      }
+    },
+    "/teams/{team}/update": {
+      "post": {
+        "tags": [
+          "Team Management"
+        ],
+        "summary": "Update a team",
+        "operationId": "updateTeam",
+        "description": "Superadmins only.",
+        "parameters": [
+          {
+            "name": "team",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TeamInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Team updated successfully."
+          },
+          "401": {
+            "description": "Missing or invalid bearer token."
+          },
+          "403": {
+            "description": "Superadmin access required."
+          },
+          "404": {
+            "description": "Team not found."
+          },
+          "422": {
+            "description": "Invalid team details or members."
+          }
+        }
+      }
+    },
+    "/teams/{team}/delete": {
+      "post": {
+        "tags": [
+          "Team Management"
+        ],
+        "summary": "Delete a team",
+        "operationId": "deleteTeamViaPost",
+        "description": "Superadmins only. Permanently deletes the team.",
+        "parameters": [
+          {
+            "name": "team",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Team deleted successfully."
+          },
+          "401": {
+            "description": "Missing or invalid bearer token."
+          },
+          "403": {
+            "description": "Superadmin access required."
+          },
+          "404": {
+            "description": "Team not found."
+          }
+        }
+      }
+    },
+    "/teams/{team}": {
+      "delete": {
+        "tags": [
+          "Team Management"
+        ],
+        "summary": "Delete a team",
+        "operationId": "deleteTeam",
+        "description": "Superadmins only. Permanently deletes the team.",
+        "parameters": [
+          {
+            "name": "team",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Team deleted successfully."
+          },
+          "401": {
+            "description": "Missing or invalid bearer token."
+          },
+          "403": {
+            "description": "Superadmin access required."
+          },
+          "404": {
+            "description": "Team not found."
+          }
+        }
       }
     },
     "/teams/{team}/activity": {
@@ -5367,6 +5517,22 @@
       }
     },
     "schemas": {
+      "TeamInput": {
+        "type": "object",
+        "required": ["name", "project_id", "team_lead_id"],
+        "properties": {
+          "name": { "type": "string", "maxLength": 255, "example": "East Sales" },
+          "project_id": { "type": "integer", "example": 3 },
+          "team_lead_id": { "type": "integer", "example": 8 },
+          "members": {
+            "type": "array",
+            "description": "Salesperson IDs excluding the team lead and superadmins. Omit to keep current members or send [] to clear them.",
+            "items": { "type": "integer" },
+            "uniqueItems": true,
+            "example": [10, 11]
+          }
+        }
+      },
       "Error": {
         "type": "object",
         "properties": {
