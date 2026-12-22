@@ -757,7 +757,8 @@ public function index(Request $request, LeadEnumOptions $enums)
             \App\Models\LeadTimelineEvent::create([
                 'lead_id' => $lockedLead->id, 'user_id' => $request->user()->id,
                 'user_name' => $request->user()->name, 'user_role' => $request->user()->getRoleNames()->first(),
-                'event_type' => $field === 'status' ? 'STATUS' : 'UPDATE',
+                // Match the mobile lead update endpoint and legacy MySQL event types.
+                'event_type' => 'STATUS',
                 'message' => $label.' changed from '.($oldLabel ?: 'None').' to '.($newLabel ?: 'None')
                     .($reason ? '. Reason: '.$reason : ''),
             ]);

@@ -36,6 +36,11 @@ class LeadInlineUpdateTest extends TestCase
         }
         $this->assertDatabaseHas('leads', ['id' => $lead->id, 'name' => 'Buyer', 'status' => 'booked', 'type' => 'hot']);
         $this->assertDatabaseCount('lead_timeline_events', 6);
+        $this->assertDatabaseMissing('lead_timeline_events', ['event_type' => 'UPDATE']);
+        $this->assertDatabaseHas('lead_timeline_events', [
+            'lead_id' => $lead->id, 'event_type' => 'STATUS',
+            'message' => 'Project changed from None to '.$project->name,
+        ]);
         $this->postJson(route('lead-management.update-field'), ['id' => $lead->id, 'field' => 'type', 'value' => 'hot'])->assertOk();
         $this->assertDatabaseCount('lead_timeline_events', 6);
         $this->getJson(route('lead-management.ajax-list', ['filters' => ['name' => 'Buyer']]))->assertOk()

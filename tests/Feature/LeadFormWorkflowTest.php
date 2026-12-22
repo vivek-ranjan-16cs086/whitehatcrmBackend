@@ -25,9 +25,13 @@ class LeadFormWorkflowTest extends TestCase
             ->assertJsonPath('data.project_id.options.1.label', 'West');
         $id = $this->postJson('/api/v1/create-lead', ['name' => 'Buyer', 'project_id' => $first->id])
             ->assertOk()->assertJsonPath('data.project_id', $first->id)->json('data.id');
+        Lead::whereKey($id)->update(['status' => 'deactive', 'deactivate_reason' => 'Budget']);
         $this->postJson("/api/v1/leads/update-lead-status/$id", ['note' => 'Changed project', 'project_id' => $second->id])
             ->assertOk()->assertJsonPath('data.project_id', $second->id)->assertJsonPath('data.project.name', 'West');
-        $this->assertDatabaseHas('leads', ['id' => $id, 'project_id' => $second->id]);
+        $this->assertDatabaseHas('leads', ['id' => $id, 'project_id' => $second->id, 'deactivate_reason' => 'Budget']);
+        $this->postJson("/api/v1/leads/update-lead-status/$id", ['note' => 'Removed project', 'project_id' => null])
+            ->assertOk()->assertJsonPath('data.project_id', null);
+        $this->assertDatabaseHas('leads', ['id' => $id, 'project_id' => null]);
     }
 
     public function test_add_and_edit_have_matching_fields_and_edit_locks_original_details(): void

@@ -426,7 +426,7 @@ class LeadController extends BaseController
 
 					if ($request->has('status') && $request->status === 'deactive') {
 						$lead->deactivate_reason = $request->deactivate_reason;
-					} else {
+					} elseif ($request->has('status')) {
 						$lead->deactivate_reason = null;
 					}
 
