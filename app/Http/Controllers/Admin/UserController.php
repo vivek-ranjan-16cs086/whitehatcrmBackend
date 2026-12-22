@@ -116,6 +116,7 @@ class UserController extends Controller
                     'call_label' => $this->activityTime($user->calls_max_created_at ? Carbon::parse($user->calls_max_created_at) : null),
                     'attempts' => $user->calls_count,
                     'project' => $user->project?->name,
+                    'teams' => $user->teamSummaries(),
                     'image' => $user->profile_pic ? \Illuminate\Support\Facades\Storage::disk('public')->url($user->profile_pic) : null,
 					'role'     => $roleName,
 					'created_at' => date('d M Y', strtotime($user->created_at)),

@@ -9,6 +9,7 @@ class UserService
     public function getUsers($request)
     {
         $query = User::query()
+            ->withTeams()
             ->with(['roles:id,name', 'project:id,name']); // lighter eager loading
 
         // ⭐ Filter by role (Spatie)

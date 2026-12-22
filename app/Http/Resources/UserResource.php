@@ -21,6 +21,7 @@ class UserResource extends JsonResource
 			'address' => $this->address,
 			'profile_pic' => $this->profile_pic,
             'project_name' => $this->whenLoaded('project', fn () => $this->project->name),
+            'teams' => $this->whenLoaded('memberTeams', fn () => $this->teamSummaries()),
             'created_at' => $this->created_at,
             'role_id' => $this->role_id,       
             'role_name' => $this->role_name,

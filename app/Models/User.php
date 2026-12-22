@@ -145,6 +145,26 @@ class User extends Authenticatable implements JWTSubject
         });
     }
 
+    public function memberTeams()
+    {
+        return $this->belongsToMany(Team::class);
+    }
+
+    public function scopeWithTeams($query)
+    {
+        return $query->with(['memberTeams:id,name,team_lead_id', 'ledTeams:id,name,team_lead_id']);
+    }
+
+    public function teamSummaries(): array
+    {
+        return $this->memberTeams->merge($this->ledTeams)->sortBy('name')->values()
+            ->map(fn (Team $team) => [
+                'id' => $team->id,
+                'name' => $team->name,
+                'is_lead' => (int) $team->team_lead_id === (int) $this->id,
+            ])->all();
+    }
+
     public function ledTeams()
     {
         return $this->hasMany(Team::class, 'team_lead_id');

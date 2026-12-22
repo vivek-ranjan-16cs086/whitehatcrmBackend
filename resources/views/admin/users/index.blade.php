@@ -89,15 +89,16 @@
                 <thead>
                     <tr>
                         @if($employeeManagement)
-                        <th>Image</th><th>Name</th><th>Username</th><th>Project</th><th>Email</th><th>Mobile</th><th>Roles</th><th>Actions</th>
+                        <th>Image</th><th>Name</th><th>Username</th><th>Project</th><th>Email</th><th>Mobile</th><th>Roles</th>
                         @else
                         <th>S.No</th>
                         <th>User</th>
                         <th>Email</th>
                         <th>Role</th>
                         <th>Created</th>
-                        <th>Actions</th>
                         @endif
+                        <th>Teams</th>
+                        <th>Actions</th>
                     </tr>
                 </thead>
 
@@ -1080,7 +1081,6 @@ complete: function() {
                 {data: 'email', render: $.fn.dataTable.render.text()},
                 {data: 'phone', defaultContent: '-', render: $.fn.dataTable.render.text()},
                 {data: 'role', orderable: false, render: $.fn.dataTable.render.text()},
-                {data: 'action', orderable: false, searchable: false}
                 @else
 
                 {
@@ -1164,13 +1164,21 @@ complete: function() {
                 },
 
 
+                @endif
+                {
+                    data: 'teams',
+                    orderable: false,
+                    searchable: false,
+                    render: function(teams, type) {
+                        const names = teams.map(team => team.name + (team.is_lead ? ' (Lead)' : '')).join(', ') || 'Unassigned';
+                        return type === 'display' ? $.fn.dataTable.render.text().display(names) : names;
+                    }
+                },
                 {
                     data: 'action',
                     orderable: false,
                     searchable: false
                 }
-
-                @endif
             ],
 
 

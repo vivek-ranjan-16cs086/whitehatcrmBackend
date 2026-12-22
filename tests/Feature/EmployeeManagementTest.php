@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Project;
+use App\Models\Team;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Spatie\Permission\Models\Role;
@@ -11,6 +12,31 @@ use Tests\TestCase;
 class EmployeeManagementTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_user_directories_and_api_show_each_team_once(): void
+    {
+        $admin = User::factory()->create(['enable' => true]);
+        $admin->assignRole(Role::findOrCreate('super-admin', 'web'));
+        $project = Project::create(['name' => 'North', 'email' => 'north@example.com', 'phone' => '9876543210']);
+        $east = Team::create(['name' => 'East', 'project_id' => $project->id, 'team_lead_id' => $admin->id]);
+        $west = Team::create(['name' => 'West', 'project_id' => $project->id]);
+        $east->members()->attach($admin);
+        $west->members()->attach($admin);
+        $teams = [
+            ['id' => $east->id, 'name' => 'East', 'is_lead' => true],
+            ['id' => $west->id, 'name' => 'West', 'is_lead' => false],
+        ];
+        $this->actingAs($admin)->withHeader('X-Requested-With', 'XMLHttpRequest');
+        foreach (['admin.users.index', 'admin.employees.index'] as $route) {
+            $this->getJson(route($route, ['start' => 0, 'length' => 10]))->assertOk()->assertJsonPath('data.0.teams', $teams);
+        }
+        $east->members()->detach($admin);
+        $this->actingAs($admin, 'api');
+        foreach (['users', 'all-users'] as $endpoint) {
+            $this->getJson('/api/v1/'.$endpoint)->assertOk()->assertJsonPath('data.0.teams', $teams);
+        }
+        $this->getJson('/api/v1/users/'.$admin->id)->assertOk()->assertJsonPath('data.teams', $teams);
+    }
 
     public function test_directory_filters_combine_with_search_and_match_presence(): void
     {

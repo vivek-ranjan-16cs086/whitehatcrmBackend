@@ -171,7 +171,7 @@ class ApiController extends BaseController
     {
         try {
             $viewer = request()->user();
-            $user = User::with(['roles', 'project:id,name'])->withCount('calls')->withMax('calls', 'created_at')
+            $user = User::with(['roles', 'project:id,name'])->withTeams()->withCount('calls')->withMax('calls', 'created_at')
                 ->when(!$viewer->hasRole('super-admin', 'web'), fn ($q) => $q->whereKey($viewer->id))
                 ->find($id);
             if (!$user) {
