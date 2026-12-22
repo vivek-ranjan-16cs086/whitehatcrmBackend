@@ -123,6 +123,28 @@ class User extends Authenticatable implements JWTSubject
 		);
 	}
 
+    public function isSalesperson(): bool
+    {
+        return $this->getRoleNames()->contains(fn (string $role) =>
+            in_array(strtolower(preg_replace('/[\s_-]+/', '', $role)), ['sales', 'salesperson'], true)
+        );
+    }
+
+    public function visibleApiTeams(): \Illuminate\Database\Eloquent\Builder
+    {
+        $teams = Team::query();
+        if ($this->hasRole('super-admin', 'web')) {
+            return $teams;
+        }
+
+        return $teams->where(function ($query) {
+            $query->where('team_lead_id', $this->id);
+            if ($this->isSalesperson()) {
+                $query->orWhereHas('members', fn ($members) => $members->whereKey($this->id));
+            }
+        });
+    }
+
     public function ledTeams()
     {
         return $this->hasMany(Team::class, 'team_lead_id');

@@ -38,7 +38,7 @@ class ApiController extends BaseController
             if ($user->hasRole('super-admin')) {
                 $menus[] = 'User Management';
             }
-            if ($user->hasRole('super-admin', 'web') || $user->ledTeams()->exists()) {
+            if ($user->hasRole('super-admin', 'web') || $user->visibleApiTeams()->exists()) {
                 $menus[] = 'Team Management';
             }
 

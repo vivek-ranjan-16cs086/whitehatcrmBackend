@@ -2,7 +2,7 @@
 
 Use the existing JWT in the Authorization bearer header for every request, including audio playback. Send an Accept header of application/json for JSON responses.
 
-The Android sidebar at `POST /api/v1/sidebar` includes **Team Management** for superadmins and users who lead at least one team.
+The Android sidebar at `POST /api/v1/sidebar` includes **Team Management** for superadmins, team leads and salespeople on a team. Salespeople can view rosters for teams they belong to or lead. The project field is null if the project is disabled or unassigned to them. Only superadmins and the respective team lead can access activity and recordings.
 
 ## Teams and salespeople
 

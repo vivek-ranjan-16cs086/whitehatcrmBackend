@@ -38,8 +38,11 @@ class TeamController extends BaseController
     {
         $user = $request->user();
         $admin = $user->hasRole('super-admin', 'web');
-        $teams = ($admin ? Team::query() : $user->ledTeams())
-            ->with(['project:id,name', 'teamLead:id,name', 'members' => fn ($members) => $members
+        $restrictProject = !$admin && $user->isSalesperson();
+        $teams = $user->visibleApiTeams()
+            ->with(['project' => fn ($project) => $project->select('id', 'name')
+                ->when($restrictProject, fn ($query) => $query->whereKey($user->project_id)->where('enable', true)),
+                'teamLead:id,name', 'members' => fn ($members) => $members
                 ->whereDoesntHave('roles', fn ($q) => $q->where('name', 'super-admin'))
                 ->select('users.id', 'users.name')->orderBy('name')])
             ->orderBy('name')->get();

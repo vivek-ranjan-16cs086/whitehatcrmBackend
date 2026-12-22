@@ -48,6 +48,17 @@ class ProjectDocumentsTest extends TestCase
         $this->getJson("$base/$other->id")->assertNotFound();
         $sales->update(['project_id' => $other->id]);
         $this->getJson($url)->assertNotFound();
+
+        foreach (['Sales Person', 'sales_person', 'Salesperson', 'sales-person'] as $role) {
+            $sales->syncRoles(Role::findOrCreate($role, 'web'));
+            $this->getJson("$base?project_id=$project->id")->assertOk()
+                ->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $other->id);
+            $this->getJson("$base/$project->id")->assertNotFound();
+            $this->getJson($url)->assertNotFound();
+        }
+
+        $sales->update(['project_id' => null]);
+        $this->getJson($base)->assertOk()->assertJsonPath('data', []);
     }
 
     public function test_admin_can_manage_project_documents(): void

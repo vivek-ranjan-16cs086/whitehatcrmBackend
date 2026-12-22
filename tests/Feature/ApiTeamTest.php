@@ -19,6 +19,28 @@ class ApiTeamTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_salesperson_only_sees_their_team_roster(): void
+    {
+        $seller = User::factory()->create();
+        $seller->assignRole(Role::findOrCreate('Sales Person', 'web'));
+        $project = Project::create(['name' => 'Vista', 'email' => 'vista@example.test', 'phone' => '1234567890', 'enable' => true]);
+        $team = Team::create(['name' => 'East', 'project_id' => $project->id]);
+        $other = Team::create(['name' => 'West', 'project_id' => $project->id]);
+        $team->members()->attach($seller);
+        $this->withToken(JWTAuth::fromUser($seller));
+        $this->postJson('/api/v1/sidebar')->assertJsonFragment(['Team Management']);
+        $this->getJson("/api/v1/teams?team_id=$other->id")->assertOk()
+            ->assertJsonPath('data.read_only', true)->assertJsonCount(1, 'data.teams')
+            ->assertJsonPath('data.teams.0.id', $team->id)
+            ->assertJsonPath('data.teams.0.project', null)
+            ->assertJsonPath('data.teams.0.members.0.id', $seller->id);
+        $this->getJson("/api/v1/teams/$team->id/activity")->assertNotFound();
+        $this->getJson("/api/v1/teams/$other->id/activity")->assertNotFound();
+        $team->members()->detach($seller);
+        $this->getJson('/api/v1/teams')->assertForbidden();
+        $this->postJson('/api/v1/sidebar')->assertJsonMissing(['Team Management']);
+    }
+
     public function test_android_team_scope_and_read_only_access(): void
     {
         $this->getJson('/api/v1/teams')->assertUnauthorized();
