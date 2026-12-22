@@ -28,6 +28,7 @@ class LeadHeaderFilterTest extends TestCase
         $admin = $this->admin();
         $owner = User::factory()->create(['name' => 'Actual Owner']);
         $project = Project::create(['name' => 'Actual Project', 'email' => 'project@example.com', 'phone' => '1234567890']);
+        $unused = Project::create(['name' => 'Unused Project', 'email' => 'unused@example.com', 'phone' => '1234567891']);
         foreach (['Buyer One', 'Buyer Two'] as $name) {
             $lead = Lead::create(['name' => $name, 'assigned_to' => $owner->id, 'source_website' => 'db.example', 'source_page_name' => 'DB Page', 'type' => 'custom-type', 'status' => 'custom-status', 'inventory' => 'Penthouse', 'visit_date' => '2026-11-20', 'visit_status' => 'custom-visit']);
             $lead->forceFill(['project_id' => $project->id])->save();
@@ -41,7 +42,10 @@ class LeadHeaderFilterTest extends TestCase
             $this->assertSame($enums->options($field), $choices, $field);
         }
         $this->assertSame([['value' => (string) $owner->id, 'label' => 'Actual Owner']], $options['assigned_to']);
-        $this->assertSame([['value' => (string) $project->id, 'label' => 'Actual Project']], $options['project_id']);
+        $this->assertSame([
+            ['value' => (string) $project->id, 'label' => 'Actual Project'],
+            ['value' => (string) $unused->id, 'label' => 'Unused Project'],
+        ], $options['project_id']);
         $this->assertSame([['value' => '2026-11-20', 'label' => '20 Nov 2026']], $options['visit_date']);
         $this->actingAs($admin)->get(route('lead-management.index'))->assertOk()
             ->assertSee('data-lead-column-filter="source_page_name"', false)

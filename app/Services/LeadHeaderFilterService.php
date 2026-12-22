@@ -27,7 +27,7 @@ class LeadHeaderFilterService
                     'value' => (string) $owner->id,
                     'label' => $owner->name.($owner->roles->isNotEmpty() ? ' - '.$owner->roles->pluck('name')->join(', ') : ''),
                 ])->all(),
-                $field === 'project_id' => Project::whereIn('id', $values)->orderBy('name')->get()->map(fn ($project) => ['value' => (string) $project->id, 'label' => $project->name])->all(),
+                $field === 'project_id' => Project::visibleToApiUser($user)->orderBy('name')->orderBy('id')->get(['id', 'name'])->map(fn ($project) => ['value' => (string) $project->id, 'label' => $project->name])->all(),
                 $field === 'visit_date' => $values->map(fn ($value) => ['value' => Carbon::parse($value)->format('Y-m-d'), 'label' => Carbon::parse($value)->format('d M Y')])->unique('value')->values()->all(),
                 default => $values->map(fn ($value) => [
                     'value' => (string) $value,

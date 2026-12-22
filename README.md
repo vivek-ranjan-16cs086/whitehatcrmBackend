@@ -15,7 +15,7 @@ To try a protected endpoint, execute `POST /sign-in`, copy `data.access_token`, 
 
 The mobile home screen can call `GET /api/v1/home` with `Authorization: Bearer <access_token>`. Render `data.cards` in the order returned and use each card's `key` for navigation. Super Admins and lead viewers with `view_team.lead` receive team metrics and `decision_focus`. Other lead viewers receive their assigned lead metrics and a null `decision_focus`. The notification badge and upcoming follow-ups always belong to the signed-in user. The follow-up count covers the next 12 hours and matches `GET /api/v1/due_followup_leads`.
 
-Update the OpenAPI spec alongside changes to `routes/api.php`, `routes/chat.php`, or their API controllers.
+Every API change must include the corresponding [Swagger spec](public/docs/openapi.json) update. Follow the [API change checklist](AGENTS.md) before marking the work complete.
 
 ### Filter leads by project
 

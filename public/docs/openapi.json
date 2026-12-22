@@ -1070,11 +1070,21 @@
                   "source_website": {
                     "type": "string",
                     "nullable": true
+                  },
+                  "project_id": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "nullable": true,
+                    "description": "Optional ID from authenticated lead options. Omit or send null for no project."
                   }
                 },
                 "required": [
                   "name"
                 ]
+              },
+              "example": {
+                "name": "Rahul Sharma",
+                "project_id": 5
               }
             }
           }
@@ -1281,6 +1291,9 @@
                         "leads": {
                           "type": "array",
                           "items": { "$ref": "#/components/schemas/Lead" }
+                        },
+                        "total": {
+                          "type": "integer"
                         }
                       }
                     }
@@ -1291,8 +1304,38 @@
           },
           "401": { "$ref": "#/components/responses/Http401" },
           "403": { "$ref": "#/components/responses/Http403" },
-          "503": { "$ref": "#/components/responses/Http503" }
-        }
+          "503": { "$ref": "#/components/responses/Http503" },
+          "422": {
+            "$ref": "#/components/responses/Http422"
+          }
+        },
+        "parameters": [
+          {
+            "in": "query",
+            "name": "project_id",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "description": "Filter by one visible project ID. Use either project_id or project_ids[]."
+          },
+          {
+            "in": "query",
+            "name": "project_ids[]",
+            "style": "form",
+            "explode": true,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            },
+            "description": "Match any selected visible project. Repeat the parameter, e.g. project_ids[]=5&project_ids[]=8. Omit both filters to include leads without a project."
+          }
+        ]
       }
     },
     "/followup-leads": {
@@ -1358,6 +1401,31 @@
             "in": "query",
             "description": "Match the scheduled visit calendar date.",
             "schema": { "type": "string", "format": "date" }
+          },
+          {
+            "in": "query",
+            "name": "project_id",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "description": "Filter by one visible project ID. Use either project_id or project_ids[]."
+          },
+          {
+            "in": "query",
+            "name": "project_ids[]",
+            "style": "form",
+            "explode": true,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            },
+            "description": "Match any selected visible project. Repeat the parameter, e.g. project_ids[]=5&project_ids[]=8. Omit both filters to include leads without a project."
           }
         ],
         "responses": {
@@ -1532,6 +1600,31 @@
             "name": "page_name",
             "in": "query",
             "schema": { "type": "string" }
+          },
+          {
+            "in": "query",
+            "name": "project_id",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "description": "Filter by one visible project ID. Use either project_id or project_ids[]."
+          },
+          {
+            "in": "query",
+            "name": "project_ids[]",
+            "style": "form",
+            "explode": true,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            },
+            "description": "Match any selected visible project. Repeat the parameter, e.g. project_ids[]=5&project_ids[]=8. Omit both filters to include leads without a project."
           }
         ],
         "responses": {
@@ -1828,7 +1921,12 @@
         ],
         "summary": "Get lead options",
         "operationId": "getLeadOptions",
-        "security": [],
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {}
+        ],
         "responses": {
           "200": {
             "description": "Successful response",
@@ -1856,6 +1954,34 @@
                             }
                           }
                         }
+                      },
+                      "properties": {
+                        "project_id": {
+                          "type": "object",
+                          "properties": {
+                            "description": {
+                              "type": "string",
+                              "example": "Project"
+                            },
+                            "options": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "value": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "example": 5
+                                  },
+                                  "label": {
+                                    "type": "string",
+                                    "example": "Apex Elyria"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
                       }
                     }
                   }
@@ -1864,7 +1990,8 @@
             }
           },
           "503": { "$ref": "#/components/responses/Http503" }
-        }
+        },
+        "description": "Authenticate to populate data.project_id.options. Anonymous requests receive an empty project list. Use the numeric value as project_id when creating, editing or filtering leads."
       }
     },
     "/lead-source": {
@@ -1993,6 +2120,31 @@
             "name": "page_name",
             "in": "query",
             "schema": { "type": "string" }
+          },
+          {
+            "in": "query",
+            "name": "project_id",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "description": "Filter by one visible project ID. Use either project_id or project_ids[]."
+          },
+          {
+            "in": "query",
+            "name": "project_ids[]",
+            "style": "form",
+            "explode": true,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            },
+            "description": "Match any selected visible project. Repeat the parameter, e.g. project_ids[]=5&project_ids[]=8. Omit both filters to include leads without a project."
           }
         ],
         "responses": {
@@ -2200,12 +2352,14 @@
                   "type": { "type": "string" },
                   "note": {
                     "type": "string",
-                    "nullable": true,
-                    "description": "Note to add to the lead timeline."
+                    "description": "Required for every update, including project changes.",
+                    "minLength": 1
                   },
                   "project_id": {
                     "type": "integer",
-                    "nullable": true
+                    "nullable": true,
+                    "minimum": 1,
+                    "description": "Send a permitted project ID to change the project, null to clear it, or omit to keep the current project."
                   },
                   "deactivate_reason": {
                     "type": "string",
@@ -2247,6 +2401,22 @@
                 "required": [
                   "note"
                 ]
+              },
+              "examples": {
+                "changeProject": {
+                  "summary": "Change project",
+                  "value": {
+                    "project_id": 8,
+                    "note": "Buyer requested a different project."
+                  }
+                },
+                "clearProject": {
+                  "summary": "Remove project",
+                  "value": {
+                    "project_id": null,
+                    "note": "Buyer is reconsidering options."
+                  }
+                }
               }
             }
           }
@@ -3038,7 +3208,8 @@
           },
           "401": { "$ref": "#/components/responses/Http401" },
           "503": { "$ref": "#/components/responses/Http503" }
-        }
+        },
+        "description": "Super admins see all projects. Other users see enabled projects within their access scope, including assigned projects for members and managed projects for team leads."
       },
       "post": {
         "tags": [
@@ -4401,6 +4572,40 @@
                         "profile_pic": {
                           "type": "string",
                           "nullable": true
+                        },
+                        "projects": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/ProjectSummary"
+                          }
+                        },
+                        "teams": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "is_lead": {
+                                "type": "boolean"
+                              },
+                              "projects": {
+                                "type": "array",
+                                "items": {
+                                  "$ref": "#/components/schemas/ProjectSummary"
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "project_name": {
+                          "type": "string",
+                          "nullable": true
                         }
                       }
                     }
@@ -4450,7 +4655,7 @@
         ],
         "summary": "List teams and salespeople",
         "operationId": "listTeams",
-        "description": "Superadmins see all teams. Team leads see only teams they lead and receive read_only=true. Teams without a project have no activity endpoint access.",
+        "description": "Super admins see all teams. Team leads and members have read-only access to their own teams. Members see assigned enabled projects. Only team leads and super admins can view activity.",
         "responses": {
           "200": {
             "description": "Teams retrieved.",
@@ -4516,8 +4721,22 @@
                                     },
                                     "name": {
                                       "type": "string"
+                                    },
+                                    "project_ids": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "integer",
+                                        "minimum": 1
+                                      },
+                                      "description": "Available to the member, team lead and super admins."
                                     }
                                   }
+                                }
+                              },
+                              "projects": {
+                                "type": "array",
+                                "items": {
+                                  "$ref": "#/components/schemas/ProjectSummary"
                                 }
                               }
                             }
@@ -4584,7 +4803,48 @@
         },
         "responses": {
           "201": {
-            "description": "Team created successfully."
+            "description": "Team created successfully.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "project_id": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "team_lead_id": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "projects": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/ProjectSummary"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
           },
           "401": {
             "description": "Missing or invalid bearer token."
@@ -4629,7 +4889,48 @@
         },
         "responses": {
           "200": {
-            "description": "Team updated successfully."
+            "description": "Team updated successfully.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "project_id": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "team_lead_id": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "projects": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/ProjectSummary"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
           },
           "401": {
             "description": "Missing or invalid bearer token."
@@ -4723,7 +5024,7 @@
         ],
         "summary": "View team activity",
         "operationId": "getTeamActivity",
-        "description": "Returns up to 25 records per page, newest first, within the team project. The leads tab shows current assignments. The assignments tab shows incoming transfers. Responses include notes and authenticated recording URLs. Other tabs show timeline events.",
+        "description": "Returns up to 25 records per page, newest first, across the projects assigned to each team member. The leads tab shows current assignments. The assignments tab shows incoming transfers. Responses include notes and authenticated recording URLs. Other tabs show timeline events.",
         "parameters": [
           {
             "name": "team",
@@ -4782,6 +5083,15 @@
               "maximum": 1000000,
               "default": 1
             }
+          },
+          {
+            "name": "project_id",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "description": "Limit activity to one team project."
           }
         ],
         "responses": {
@@ -4891,6 +5201,11 @@
                               },
                               "lead_response_id": {
                                 "type": "integer",
+                                "nullable": true
+                              },
+                              "project_id": {
+                                "type": "integer",
+                                "minimum": 1,
                                 "nullable": true
                               }
                             }
@@ -5519,17 +5834,79 @@
     "schemas": {
       "TeamInput": {
         "type": "object",
-        "required": ["name", "project_id", "team_lead_id"],
+        "required": [
+          "name",
+          "team_lead_id"
+        ],
         "properties": {
           "name": { "type": "string", "maxLength": 255, "example": "East Sales" },
-          "project_id": { "type": "integer", "example": 3 },
+          "project_id": {
+            "type": "integer",
+            "example": 3,
+            "description": "Single-project format. Use project_ids for multiple projects."
+          },
           "team_lead_id": { "type": "integer", "example": 8 },
           "members": {
             "type": "array",
-            "description": "Salesperson IDs excluding the team lead and superadmins. Omit to keep current members or send [] to clear them.",
+            "description": "Salesperson IDs excluding the team lead and superadmins. Omit to keep current members or send [] to clear them. Each salesperson can belong to only one team.",
             "items": { "type": "integer" },
             "uniqueItems": true,
             "example": [10, 11]
+          },
+          "project_ids": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "uniqueItems": true,
+            "minItems": 1,
+            "description": "Team projects. The first ID is the primary project."
+          },
+          "member_projects": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "minItems": 1
+            },
+            "description": "Map salesperson IDs to subsets of project_ids. Supply selections for new members of multi-project teams. Single-project teams default to that project."
+          }
+        },
+        "anyOf": [
+          {
+            "required": [
+              "project_id"
+            ]
+          },
+          {
+            "required": [
+              "project_ids"
+            ]
+          }
+        ],
+        "example": {
+          "name": "East Sales",
+          "team_lead_id": 8,
+          "project_ids": [
+            5,
+            7
+          ],
+          "members": [
+            10,
+            11
+          ],
+          "member_projects": {
+            "10": [
+              5,
+              7
+            ],
+            "11": [
+              7
+            ]
           }
         }
       },
@@ -5595,7 +5972,41 @@
             "format": "date-time",
             "nullable": true
           },
-          "is_online": { "type": "boolean" }
+          "is_online": { "type": "boolean" },
+          "project_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "projects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProjectSummary"
+            }
+          },
+          "teams": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "name": {
+                  "type": "string"
+                },
+                "is_lead": {
+                  "type": "boolean"
+                },
+                "projects": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProjectSummary"
+                  }
+                }
+              }
+            }
+          }
         }
       },
       "Lead": {
@@ -5637,6 +6048,20 @@
           "assigned_to": {
             "type": "integer",
             "nullable": true
+          },
+          "project": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer",
+                "minimum": 1,
+                "nullable": true
+              },
+              "name": {
+                "type": "string",
+                "nullable": true
+              }
+            }
           }
         }
       },
@@ -5759,6 +6184,18 @@
             ]
           },
           "unread_count": { "type": "integer" }
+        }
+      },
+      "ProjectSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "name": {
+            "type": "string"
+          }
         }
       }
     },
