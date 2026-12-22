@@ -450,7 +450,8 @@
             user.role
         );
         $('#phone').val(user.phone || '');
-        $('#project_id').val(user.project_id || '');
+        $('#project_id').val(user.project_id || '').prop('disabled', user.team_projects);
+        if (user.team_projects) $('#project_id').closest('.col-sm-6').hide();
 
     });
 
@@ -468,6 +469,7 @@
     ) {
 
         resetForm();
+        $('#project_id').prop('disabled', false).closest('.col-sm-6').show();
 
         isEditMode = userId !== null;
         editUserId = userId;

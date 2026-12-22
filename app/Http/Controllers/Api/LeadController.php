@@ -360,7 +360,7 @@ class LeadController extends BaseController
 						'type'   => ['sometimes', 'string', app(LeadEnumOptions::class)->rule('type')],
 
 						'note'   => 'required|nullable|string',
-						'project_id' => 'sometimes|nullable|exists:projects,id',
+						'project_id' => ['sometimes', 'nullable', $user->leadProjectRule()],
 
 						'deactivate_reason' => ['sometimes', 'nullable', 'string', app(LeadEnumOptions::class)->rule('deactivate_reason')],
 
@@ -663,7 +663,7 @@ class LeadController extends BaseController
 				? 'sometimes|nullable|integer|exists:users,id'
 				: 'exclude',
 			'follow_up_date' => 'nullable|date',
-            'project_id' => 'nullable|exists:projects,id',
+            'project_id' => ['nullable', $user->leadProjectRule()],
 
 			'visit_status' => ['nullable', 'string', app(LeadEnumOptions::class)->rule('visit_status')],
 			'visit_date' => 'nullable|date',

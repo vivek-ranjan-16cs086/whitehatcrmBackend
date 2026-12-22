@@ -153,7 +153,8 @@ public function index(Request $request, LeadEnumOptions $enums)
             array_keys(array_filter(\App\Support\LeadFormFields::FIELDS, fn ($field) => in_array($field[1], ['text', 'tel', 'email', 'textarea'], true))),
             Schema::getColumnListing('leads')
         )),
-		'projects' => Project::query()->orderBy('name')->get(['id', 'name']),
+		'projects' => Project::query()->when($request->user()->hasTeamProjectScope(),
+            fn ($q) => $q->whereKey($request->user()->assignedProjectIds()))->orderBy('name')->get(['id', 'name']),
 		'subResponses' => SubResponse::query()->orderBy('name')->get(['id', 'name']),
     ]);
 }
@@ -723,7 +724,7 @@ public function index(Request $request, LeadEnumOptions $enums)
         abort_if(!$request->user()->canViewAllLeads() && (string) $lead->assigned_to !== (string) $request->user()->id, 404);
         $field = $data['field'];
         $valueRules = match ($field) {
-            'project_id' => ['present', 'nullable', 'integer', 'exists:projects,id'],
+            'project_id' => ['present', 'nullable', 'integer', $request->user()->leadProjectRule()],
             'visit_date' => ['present', 'nullable', 'date_format:Y-m-d'],
             default => ['present', 'nullable', 'string', $enums->rule($field)],
         };
@@ -866,7 +867,7 @@ public function index(Request $request, LeadEnumOptions $enums)
 				'visit_status' => 'nullable|string|max:255',
 				'visit_date' => 'nullable|date',
 				'sub_response_id' => 'nullable|integer|exists:sub_responses,id',
-				'project_id' => 'nullable|integer|exists:projects,id',
+				'project_id' => ['nullable', 'integer', $request->user()->leadProjectRule()],
 				'deactivate_reason' => 'nullable|string|max:255',
 				'inventory' => 'nullable|string|max:255',
 				'budget_min' => 'nullable|numeric|min:0',
@@ -989,7 +990,7 @@ public function index(Request $request, LeadEnumOptions $enums)
                 'visit_status' => ['nullable', 'string', $enums->rule('visit_status')],
                 'visit_date' => 'nullable|date',
                 'inventory' => ['nullable', 'string', $enums->rule('inventory')],
-                'project_id' => 'nullable|integer|exists:projects,id',
+                'project_id' => ['nullable', 'integer', $request->user()->leadProjectRule()],
                 'budget_min' => 'nullable|numeric|min:0',
                 'budget_max' => 'nullable|numeric|min:0|gte:budget_min',
 			]);

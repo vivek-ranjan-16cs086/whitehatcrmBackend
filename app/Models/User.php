@@ -150,6 +150,19 @@ class User extends Authenticatable implements JWTSubject
         return $this->belongsToMany(Team::class);
     }
 
+    public function hasTeamProjectScope(): bool
+    {
+        return !$this->hasRole('super-admin', 'web') && ($this->memberTeams()->exists() || $this->ledTeams()->exists());
+    }
+
+    public function leadProjectRule()
+    {
+        return \Illuminate\Validation\Rule::exists('projects', 'id')->when(
+            $this->hasTeamProjectScope(),
+            fn ($rule) => $rule->whereIn('id', $this->assignedProjectIds())
+        );
+    }
+
     public function assignedProjectIds(): array
     {
         $member = $this->memberTeams()->first();

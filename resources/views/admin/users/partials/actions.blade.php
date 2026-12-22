@@ -8,6 +8,7 @@
         'email' => $user->email,
         'phone' => $user->phone,
         'project_id' => $user->project_id,
+        'team_projects' => $user->memberTeams->isNotEmpty() || $user->ledTeams->isNotEmpty(),
         'role' => $user->roles->first()?->name,
     ]) }}">
     <i class="bi bi-pencil-square"></i>
