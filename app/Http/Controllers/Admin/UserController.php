@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Models\Team;
+use Illuminate\Support\Facades\DB;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Http\Request;
@@ -117,6 +119,7 @@ class UserController extends Controller
                     'attempts' => $user->calls_count,
                     'project' => $user->project?->name,
                     'teams' => $user->teamSummaries(),
+                    'team_url' => $user->hasRole('super-admin', 'web') ? null : route('admin.users.team', $user),
                     'image' => $user->profile_pic ? \Illuminate\Support\Facades\Storage::disk('public')->url($user->profile_pic) : null,
 					'role'     => $roleName,
 					'created_at' => date('d M Y', strtotime($user->created_at)),
@@ -141,8 +144,40 @@ class UserController extends Controller
 
 		$employeeManagement = $request->routeIs('admin.employees.*');
         $projects = \App\Models\Project::orderBy('name')->get(['id', 'name']);
-        return view('admin.users.index', compact('roles', 'employeeManagement', 'projects'));
+        $teamOptions = Team::orderBy('name')->get(['id', 'name', 'project_id'])->map(fn ($team) => [
+            'id' => $team->id,
+            'label' => $team->name.' ('.$projects->find($team->project_id)?->name.')',
+        ]);
+        return view('admin.users.index', compact('roles', 'employeeManagement', 'projects', 'teamOptions'));
 	}
+
+    public function changeTeam(Request $request, User $user)
+    {
+        abort_if($user->hasRole('super-admin', 'web'), 403);
+        $data = $request->validate([
+            'previous_id' => 'present|nullable|integer|min:1',
+            'team_id' => 'present|nullable|integer|min:1|exists:teams,id',
+        ]);
+
+        DB::transaction(function () use ($user, $data) {
+            $user = User::lockForUpdate()->findOrFail($user->id);
+            $previous = $data['previous_id'];
+            $next = $data['team_id'];
+            $current = $user->memberTeams()->pluck('teams.id');
+            abort_if($previous ? !$current->contains($previous) : $current->isNotEmpty(), 409, 'Team membership changed. Please try again.');
+            if ($next) {
+                $team = Team::lockForUpdate()->findOrFail($next);
+                abort_if($team->team_lead_id == $user->id, 422, 'This user already leads that team.');
+                abort_if($current->contains($next), 409, 'Already assigned to this team.');
+                $user->memberTeams()->attach($next);
+            }
+            if ($previous) {
+                $user->memberTeams()->detach($previous);
+            }
+        });
+
+        return response()->json(['teams' => $user->load(['memberTeams', 'ledTeams'])->teamSummaries()]);
+    }
 
 	public function create()
     {

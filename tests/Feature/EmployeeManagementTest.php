@@ -13,6 +13,28 @@ class EmployeeManagementTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_admin_can_change_one_membership_without_changing_leadership(): void
+    {
+        [$admin, $employee] = User::factory()->count(2)->create();
+        $admin->assignRole(Role::findOrCreate('super-admin', 'web'));
+        $project = Project::create(['name' => 'North', 'email' => 'north@example.com', 'phone' => '9876543210']);
+        $lead = Team::create(['name' => 'Lead', 'project_id' => $project->id, 'team_lead_id' => $employee->id]);
+        $east = Team::create(['name' => 'East', 'project_id' => $project->id]);
+        $west = Team::create(['name' => 'West', 'project_id' => $project->id]);
+        $this->actingAs($admin);
+        $url = route('admin.users.team', $employee);
+        $change = fn ($from, $to) => $this->patchJson($url, ['previous_id' => $from, 'team_id' => $to]);
+        $change(null, $east->id)->assertOk();
+        $change($east->id, $lead->id)->assertUnprocessable();
+        $change($east->id, $west->id)->assertOk()->assertJsonFragment(['name' => 'West']);
+        $change($east->id, null)->assertStatus(409);
+        $east->members()->attach($employee);
+        $change($west->id, null)->assertOk()->assertJsonCount(2, 'teams');
+        $this->assertTrue($employee->memberTeams()->first()->is($east));
+        $this->assertTrue($employee->ledTeams()->first()->is($lead));
+        $this->patchJson(route('admin.users.team', $admin), ['previous_id' => null, 'team_id' => $east->id])->assertForbidden();
+    }
+
     public function test_user_directories_and_api_show_each_team_once(): void
     {
         $admin = User::factory()->create(['enable' => true]);

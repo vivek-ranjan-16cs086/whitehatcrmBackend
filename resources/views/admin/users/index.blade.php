@@ -425,7 +425,7 @@
             $('#users-table').DataTable().search('').draw();
         });
         function refreshActivity() {
-            if (document.hidden || !$.fn.dataTable.isDataTable('#users-table')) return;
+            if (document.hidden || teamChangePending || document.activeElement?.matches('.team-picker') || !$.fn.dataTable.isDataTable('#users-table')) return;
             const table = $('#users-table').DataTable();
             const request = table.settings()[0].jqXHR;
             if (!request || request.readyState === 4) table.ajax.reload(null, false);
@@ -1036,6 +1036,78 @@ complete: function() {
     // USERS DATATABLE
     // =========================================================
 
+    const teamOptions = @json($teamOptions);
+    let teamChangePending = false;
+
+    function renderTeams(teams, type, row) {
+        const names = teams.map(team => team.name + (team.is_lead ? ' (Lead)' : '')).join(', ') || 'Unassigned';
+        if (type !== 'display') return names;
+        if (!row.team_url) return $.fn.dataTable.render.text().display(names);
+
+        const cell = document.createElement('div');
+        cell.className = 'd-grid gap-1';
+        cell.style.minWidth = '135px';
+        const memberships = teams.filter(team => !team.is_lead);
+        for (const team of teams.filter(team => team.is_lead)) {
+            const lead = document.createElement('small');
+            lead.textContent = team.name + ' (Lead)';
+            cell.append(lead);
+        }
+        for (const current of memberships.length ? memberships : [null]) {
+            const select = document.createElement('select');
+            select.className = 'form-select form-select-sm team-picker';
+            select.setAttribute('aria-label', 'Team membership for ' + row.name);
+            select.dataset.previous = current?.id ?? '';
+            select.add(new Option('Unassigned', '', !current, !current));
+            for (const option of teamOptions) {
+                const selected = option.id === current?.id;
+                if (!selected && teams.some(team => team.id === option.id)) continue;
+                select.add(new Option(option.label, option.id, selected, selected));
+            }
+            if (current && !teamOptions.some(option => option.id === current.id)) {
+                select.add(new Option(current.name, current.id, true, true));
+            }
+            cell.append(select);
+        }
+        return cell.outerHTML;
+    }
+
+    $(document).on('change', '#users-table .team-picker', async function () {
+        const table = $('#users-table').DataTable();
+        const row = table.row(this.closest('tr')).data();
+        const previous = this.dataset.previous;
+        const next = this.value;
+        const to = this.selectedOptions[0].textContent;
+        this.value = previous;
+        if (teamChangePending || previous === next) return;
+        teamChangePending = true;
+        this.disabled = true;
+        try {
+            const result = await Swal.fire({
+                title: 'Change team?',
+                text: `Change ${row.name}'s team from ${this.selectedOptions[0].textContent} to ${to}?`,
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonText: 'Confirm change',
+                focusCancel: true
+            });
+            if (!result.isConfirmed) return;
+            await $.ajax({
+                url: row.team_url, method: 'PATCH', dataType: 'json',
+                headers: {'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')},
+                data: {previous_id: previous, team_id: next}
+            });
+            table.ajax.reload(null, false);
+            Swal.fire({icon: 'success', title: 'Team updated', timer: 1300, showConfirmButton: false});
+        } catch (error) {
+            table.ajax.reload(null, false);
+            Swal.fire('Team update failed', error.responseJSON?.message || 'Please try again.', 'error');
+        } finally {
+            this.disabled = false;
+            teamChangePending = false;
+        }
+    });
+
     function loadAjaxList() {
 
         $("#users-table").DataTable({
@@ -1169,10 +1241,7 @@ complete: function() {
                     data: 'teams',
                     orderable: false,
                     searchable: false,
-                    render: function(teams, type) {
-                        const names = teams.map(team => team.name + (team.is_lead ? ' (Lead)' : '')).join(', ') || 'Unassigned';
-                        return type === 'display' ? $.fn.dataTable.render.text().display(names) : names;
-                    }
+                    render: renderTeams
                 },
                 {
                     data: 'action',
