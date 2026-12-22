@@ -66,7 +66,7 @@ class LeadController extends Controller
     ];
 
     private const READ_ONLY_LEAD_FIELDS = [
-        'name', 'phone', 'email', 'message', 'external_id', 'project_id',
+        'name', 'phone', 'email', 'message', 'external_id',
         'source_page_id', 'source_page_name', 'meta_app_name', 'source_form_id', 'source_form_name',
         'campaign_id', 'campaign_name', 'adset_id', 'adset_name', 'ad_id', 'ad_name', 'source_submitted_at',
     ];

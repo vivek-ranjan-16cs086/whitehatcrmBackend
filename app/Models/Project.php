@@ -10,6 +10,17 @@ class Project extends Model
 {
     use HasFactory;
 
+    public function scopeVisibleToApiUser($query, User $user)
+    {
+        if (!$user->hasRole('super-admin', 'web')) {
+            $query->where('enable', true);
+            if ($user->isSalesperson() || $user->hasTeamProjectScope()) {
+                $query->whereKey($user->assignedProjectIds());
+            }
+        }
+        return $query;
+    }
+
     protected $hidden = ['brochure_path', 'price_list_path'];
 
     protected static function booted(): void

@@ -37,9 +37,22 @@ class LeadController extends BaseController
 		$this->notificationService = $notificationService;
 	}
 	
+    private function projectFilter(Request $request): ?\Illuminate\Database\Eloquent\Builder
+    {
+        $filters = $request->validate([
+            'project_id' => 'nullable|integer|min:1|prohibits:project_ids',
+            'project_ids' => 'sometimes|array|min:1',
+            'project_ids.*' => 'required|integer|min:1|distinct',
+        ]);
+        $ids = $filters['project_ids'] ?? (array) ($filters['project_id'] ?? null);
+
+        return $ids ? Project::visibleToApiUser($request->user('api'))->whereKey($ids)->select('projects.id') : null;
+    }
+
 	//get leads 
     public function getLeads(Request $request): JsonResponse
 	{
+        $projects = $this->projectFilter($request);
 		$this->acceptLegacyLeadSource($request);
 		$request->validate([
 			'source_website' => 'nullable|string|max:255',
@@ -57,7 +70,8 @@ class LeadController extends BaseController
 			$status = $request->get('status'); // new, active, etc
 			$startDate = $request->get('start_date');   
             $endDate = $request->get('end_date'); 
-			$query = $this->leadService->getLeads($request)->with('project');
+			$query = $this->leadService->getLeads($request)->with('project')
+                ->when($projects, fn ($query) => $query->whereIn('leads.project_id', $projects));
 			if ($request->input('attention') === 'overdue') {
 				$query->forFollowUpMonitor('overdue', now());
 			}
@@ -539,6 +553,12 @@ class LeadController extends BaseController
 		}
 
 		$data['lead_source'] = $data['source_website'];
+        $user = auth('api')->user();
+        $data['project_id'] = [
+            'description' => 'Project',
+            'options' => $user ? Project::visibleToApiUser($user)->orderBy('name')->get(['id', 'name'])
+                ->map(fn ($project) => ['value' => $project->id, 'label' => $project->name]) : [],
+        ];
 
 		return response()->json(['success' => true, 'data' => $data]);
 	}
@@ -1137,6 +1157,7 @@ class LeadController extends BaseController
     //followup leads
     public function getFollowUp(Request $request, LeadEnumOptions $options): JsonResponse
 	{
+        $projects = $this->projectFilter($request);
 		$filters = $request->validate([
 			'status' => ['nullable', 'string', \Illuminate\Validation\Rule::in(Lead::FOLLOW_UP_STATUSES)],
 			'assigned_to' => ['nullable', 'integer', 'min:1'],
@@ -1157,6 +1178,7 @@ class LeadController extends BaseController
 				: $user->id;
 
 			$query = Lead::with('assignedUser:id,name')
+                ->when($projects, fn ($query) => $query->whereIn('leads.project_id', $projects))
 				->when($assignee !== null, fn ($query) => $query->where('assigned_to', $assignee));
 
 			if ($request->input('attention') === 'overdue') {
@@ -1205,6 +1227,7 @@ class LeadController extends BaseController
 	
 	public function getDueFollowUpLeads(Request $request): JsonResponse
 	{
+        $projects = $this->projectFilter($request);
 		$input = $request->validate([
 			'attention' => 'sometimes|required|in:overdue,upcoming|prohibits:notification_id,window_hours',
 			'window_hours' => 'sometimes|in:12',
@@ -1232,6 +1255,7 @@ class LeadController extends BaseController
 		}
 
 		$leads = $query->when(!$overdue || !$team, fn ($query) => $query->where('assigned_to', $userId))
+            ->when($projects, fn ($query) => $query->whereIn('leads.project_id', $projects))
 			->with([
 				'assignedUser', 'project', 'createdBy', 'updatedBy', 'subResponse.response',
                 'leadResponses' => fn ($responses) => $responses->visibleTo($request->user())->with('user')->latest()->take(2),

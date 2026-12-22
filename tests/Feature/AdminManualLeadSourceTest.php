@@ -132,7 +132,7 @@ class AdminManualLeadSourceTest extends TestCase
             'source_page_name' => null,
             'status' => 'follow_up',
             'type' => 'warm',
-            'project_id' => null,
+            'project_id' => $project->id,
             'notes' => 'Updated note',
         ]);
     }

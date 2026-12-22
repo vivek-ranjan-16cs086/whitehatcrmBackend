@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Lead;
+use App\Models\Project;
 use App\Models\User;
 use App\Services\NotificationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -14,6 +15,33 @@ use Tests\TestCase;
 class ApiLeadAuthorizationTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_project_filters_apply_before_pagination_and_preserve_lead_and_project_access(): void
+    {
+        $viewer = $this->userWithLeadViewPermission('sales');
+        $other = User::factory()->create();
+        $east = Project::create(['name' => 'East', 'phone' => '1234567890', 'email' => 'east@example.test', 'enable' => true]);
+        $west = Project::create(['name' => 'West', 'phone' => '1234567890', 'email' => 'west@example.test', 'enable' => true]);
+        $viewer->update(['project_id' => $east->id]);
+        foreach ([[$viewer, $east], [$other, $east], [$viewer, $west], [$viewer, null]] as [$owner, $project]) {
+            Lead::create(['name' => 'Buyer', 'assigned_to' => $owner->id, 'status' => 'follow_up_expired', 'project_id' => $project?->id]);
+        }
+        $this->actingAs($viewer, 'api');
+        foreach (['leads', 'get-leads', 'followup-leads', 'due_followup_leads'] as $route) {
+            $url = "/api/v1/$route?attention=overdue&project_id=";
+            $total = in_array($route, ['leads', 'get-leads']) ? 'data.total_leads' : 'data.total';
+            $this->getJson($url.$east->id)->assertOk()->assertJsonPath($total, 1)
+                ->assertJsonPath('data.leads.0.project_id', $east->id);
+            $this->getJson($url.$west->id)->assertOk()->assertJsonPath($total, 0);
+        }
+        $admin = $other->assignRole(Role::findOrCreate('super-admin', 'web'));
+        $this->actingAs($admin, 'api')->getJson('/api/v1/leads?'.http_build_query([
+            'project_ids' => [$east->id, $west->id], 'status' => 'follow_up_expired', 'per_page' => 2,
+        ]))->assertOk()->assertJsonPath('data.total_leads', 3)->assertJsonPath('data.last_page', 2)
+            ->assertJsonCount(2, 'data.leads');
+        $this->getJson('/api/v1/leads?project_id=bad')->assertUnprocessable();
+        $this->getJson('/api/v1/leads?project_id=1&project_ids[]=2')->assertUnprocessable();
+    }
 
     public function test_follow_up_list_includes_all_follow_up_statuses_and_combines_optional_filters(): void
     {

@@ -58,6 +58,7 @@ class LeadResource extends JsonResource
 				'id'   => $this->assignedUser?->id,
 				'name' => $this->assignedUser?->name,
 			],
+            'project_id' => $this->project_id,
 			'project' => [
 				'id' => $this->project?->id,
 				'name' => $this->project?->name,

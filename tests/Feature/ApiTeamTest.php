@@ -41,6 +41,8 @@ class ApiTeamTest extends TestCase
         $this->getJson('/api/v1/teams')->assertOk()->assertJsonCount(1, 'data.teams.0.projects')
             ->assertJsonPath('data.teams.0.project.id', $second->id);
         $this->getJson('/api/v1/projects')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $second->id);
+        $this->getJson('/api/v1/lead-options')->assertOk()->assertJsonCount(1, 'data.project_id.options')
+            ->assertJsonPath('data.project_id.options.0.value', $second->id);
     }
 
     public function test_one_team_per_seller_and_project_access_within_that_team(): void

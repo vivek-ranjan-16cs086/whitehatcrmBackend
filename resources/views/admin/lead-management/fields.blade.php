@@ -2,11 +2,11 @@
     $editing = $editing ?? false;
     $prefix = $editing ? 'edit_' : 'add_';
     $fields = \App\Support\LeadFormFields::FIELDS;
-    $lockedFields = ['name', 'phone', 'email', 'message', 'source_page_name', 'project_id'];
+    $lockedFields = ['name', 'phone', 'email', 'message', 'source_page_name'];
 @endphp
 <div class="row g-3">
     @if($editing)
-        <div class="col-12"><p class="text-muted mb-0">Contact details, message, page, and project are read-only.</p></div>
+        <div class="col-12"><p class="text-muted mb-0">Contact details, message, and page are read-only.</p></div>
     @endif
     @foreach($fields as $field => [$label, $kind])
         @php

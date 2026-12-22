@@ -15,13 +15,9 @@ class ProjectController extends BaseController
     private function visibleProjects(): Builder
     {
         $user = auth('api')->user();
-        $query = Project::query();
+        $query = Project::visibleToApiUser($user);
         if (!$user->hasRole('super-admin', 'web')) {
-            $query->where('enable', true)
-                ->select('id', 'name', 'enable', 'brochure_path', 'price_list_path');
-            if ($user->isSalesperson() || $user->memberTeams()->exists() || $user->ledTeams()->exists()) {
-                $query->whereKey($user->assignedProjectIds());
-            }
+            $query->select('id', 'name', 'enable', 'brochure_path', 'price_list_path');
         }
 
         return $query;

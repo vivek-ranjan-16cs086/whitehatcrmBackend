@@ -13,6 +13,23 @@ class LeadFormWorkflowTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_api_project_choices_and_lead_creation_and_reassignment(): void
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole(Role::findOrCreate('super-admin', 'web'));
+        $first = Project::create(['name' => 'East', 'email' => 'east@example.test', 'phone' => '1234567890']);
+        $second = Project::create(['name' => 'West', 'email' => 'west@example.test', 'phone' => '1234567890']);
+        $this->getJson('/api/v1/lead-options')->assertOk()->assertJsonCount(0, 'data.project_id.options');
+        $this->actingAs($admin, 'api')->getJson('/api/v1/lead-options')->assertOk()
+            ->assertJsonPath('data.project_id.options.0.value', $first->id)
+            ->assertJsonPath('data.project_id.options.1.label', 'West');
+        $id = $this->postJson('/api/v1/create-lead', ['name' => 'Buyer', 'project_id' => $first->id])
+            ->assertOk()->assertJsonPath('data.project_id', $first->id)->json('data.id');
+        $this->postJson("/api/v1/leads/update-lead-status/$id", ['note' => 'Changed project', 'project_id' => $second->id])
+            ->assertOk()->assertJsonPath('data.project_id', $second->id)->assertJsonPath('data.project.name', 'West');
+        $this->assertDatabaseHas('leads', ['id' => $id, 'project_id' => $second->id]);
+    }
+
     public function test_add_and_edit_have_matching_fields_and_edit_locks_original_details(): void
     {
         $admin = User::factory()->create();
@@ -32,7 +49,9 @@ class LeadFormWorkflowTest extends TestCase
             $this->assertTrue($fields['editLeadForm'][$field]->hasAttribute('readonly'));
             $this->assertFalse($fields['addLeadForm'][$field]->hasAttribute('readonly'));
         }
-        $this->assertTrue($fields['editLeadForm']['project_id']->hasAttribute('disabled'));
+        foreach (['addLeadForm', 'editLeadForm'] as $form) {
+            $this->assertFalse($fields[$form]['project_id']->hasAttribute('disabled'));
+        }
         $this->assertFalse($fields['editLeadForm']['assigned_to']->hasAttribute('disabled'));
     }
 
@@ -57,6 +76,7 @@ class LeadFormWorkflowTest extends TestCase
         Lead::create(['name' => 'Existing visit', 'visit_status' => 'visited']);
         $id = $this->postJson(route('lead-managment.store'), $payload)->assertOk()->json('data.id');
         $lead = Lead::findOrFail($id);
+        $this->assertEquals($project->id, $lead->project_id);
         $this->assertSame('14:35', $lead->follow_up_date->format('H:i'));
         $this->assertSame('Buyer notes', $lead->notes);
         $this->assertSame('Referral', $lead->source_website);
@@ -69,7 +89,7 @@ class LeadFormWorkflowTest extends TestCase
         ])->assertOk();
         $lead->refresh();
         $this->assertSame('Original buyer', $lead->name);
-        $this->assertEquals($project->id, $lead->project_id);
+        $this->assertNull($lead->project_id);
         $this->assertNull($lead->email);
         $this->assertNull($lead->message);
         $this->assertSame('1234567890', $lead->phone);

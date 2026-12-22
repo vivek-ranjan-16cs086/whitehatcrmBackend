@@ -17,6 +17,16 @@ The mobile home screen can call `GET /api/v1/home` with `Authorization: Bearer <
 
 Update the OpenAPI spec alongside changes to `routes/api.php`, `routes/chat.php`, or their API controllers.
 
+### Filter leads by project
+
+Use the IDs from authenticated `GET /api/v1/lead-options` under `data.project_id.options[].value`.
+The lead lists (`/api/v1/leads` and `/api/v1/get-leads`) and follow-up lists (`/api/v1/followup-leads` and `/api/v1/due_followup_leads`) accept either query format.
+
+- `GET /api/v1/leads?project_id=12&status=active`
+- `GET /api/v1/followup-leads?project_ids[]=12&project_ids[]=18`
+
+Use one format per request. Multiple IDs match any selected project the signed-in user can access. Lead permissions still apply. Totals and pagination reflect the filtered results. Omit both parameters to keep the usual list, including leads without a project.
+
 ## About Laravel
 
 Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
