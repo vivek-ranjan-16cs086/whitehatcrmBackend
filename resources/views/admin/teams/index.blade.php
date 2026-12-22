@@ -99,7 +99,7 @@
 </section>
 
 <div class="modal fade team-directory-modal" id="teamModal" tabindex="-1" aria-labelledby="teamModalTitle" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
         <form method="POST" action="{{ route('admin.teams.store') }}" class="modal-content" id="teamForm">
             @csrf
             <input type="hidden" name="_method" id="teamMethod" value="POST">
@@ -107,46 +107,55 @@
                 <h2 class="modal-title fs-5" id="teamModalTitle">Add Team</h2>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
-            <div class="modal-body d-grid gap-3">
-                <div>
-                    <label for="teamName" class="form-label">Team name</label>
-                    <input id="teamName" name="name" class="form-control" maxlength="255" required>
-                </div>
-                <div>
-                    <label for="teamProject" class="form-label">Projects (select one or more)</label>
-                    <select id="teamProject" name="project_ids[]" class="form-select" multiple required size="4">
-                        @foreach($projects as $project)
-                            <option value="{{ $project->id }}">{{ $project->name }}</option>
-                        @endforeach
-                    </select>
-                </div>
-                <div>
-                    <label for="teamLead" class="form-label">Team lead</label>
-                    <select id="teamLead" name="team_lead_id" class="form-select" required>
-                        <option value="">Select team lead</option>
-                        @foreach($users as $user)
-                            <option value="{{ $user->id }}">{{ $user->name }}</option>
-                        @endforeach
-                    </select>
-                </div>
-                <fieldset class="mt-3">
-                    <legend class="fs-6">Salespeople</legend>
-                    <input type="hidden" name="sync_members" value="1">
-                    <div class="border rounded p-2 overflow-auto" style="max-height: 18rem">
-                        @forelse($users as $person)
-                            @unless($person->hasRole('super-admin', 'web'))
-                                <label class="d-block py-1">
-                                    <input type="checkbox" name="members[]" data-current-team="{{ $person->memberTeams->first()?->id }}" value="{{ $person->id }}">
-                                    {{ $person->name }} ({{ $person->email }})
-                                    <small class="text-muted">{{ $person->memberTeams->first()?->name }}</small>
-                                </label>
-                                <div class="member-projects ms-3"></div>
-                            @endunless
-                        @empty
-                            No salespeople available.
-                        @endforelse
+            <div class="modal-body">
+                <div class="team-basics">
+                    <div>
+                        <label for="teamName" class="form-label">Team name</label>
+                        <input id="teamName" name="name" class="form-control" placeholder="Enter team name" maxlength="255" required>
                     </div>
-                </fieldset>
+                    <div>
+                        <label for="teamLead" class="form-label">Team lead</label>
+                        <select id="teamLead" name="team_lead_id" class="form-select" required>
+                            <option value="">Select team lead</option>
+                            @foreach($users as $user)
+                                <option value="{{ $user->id }}">{{ $user->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                </div>
+                <section aria-labelledby="projectHeading">
+                    <div class="assignment-heading">
+                        <h3 id="projectHeading">Projects <span id="projectCount"></span></h3>
+                        <input type="search" class="form-control form-control-sm" id="projectSearch" placeholder="Find a project" aria-label="Find a project">
+                    </div>
+                    <div id="teamProject">
+                        @foreach($projects as $project)
+                            <label><input type="checkbox" name="project_ids[]" value="{{ $project->id }}"><span>{{ $project->name }}</span></label>
+                        @endforeach
+                    </div>
+                    <small id="projectError" class="text-danger" hidden>Select at least one project.</small>
+                </section>
+                <section aria-labelledby="peopleHeading">
+                    <div class="assignment-heading">
+                        <h3 id="peopleHeading">Salespeople <span id="peopleCount"></span></h3>
+                        <input type="search" class="form-control form-control-sm" id="personSearch" placeholder="Find by name or email" aria-label="Find by name or email">
+                    </div>
+                    <input type="hidden" name="sync_members" value="1">
+                    <div class="team-roster">
+                        @foreach($users as $person)
+                            @unless($person->hasRole('super-admin', 'web'))
+                                <div class="team-person">
+                                    <label>
+                                        <input type="checkbox" name="members[]" data-current-team="{{ $person->memberTeams->first()?->id }}" value="{{ $person->id }}">
+                                        <span>{{ $person->name }}<small>{{ $person->email }}</small></span>
+                                        <small class="team-status" data-team-name="{{ $person->memberTeams->first()?->name }}"></small>
+                                    </label>
+                                    <div class="member-projects"></div>
+                                </div>
+                            @endunless
+                        @endforeach
+                    </div>
+                </section>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
@@ -185,13 +194,32 @@
     const projectPicker = document.getElementById('teamProject');
     const people = teamForm.querySelectorAll('[name="members[]"]');
 
+    const projectInputs = [...projectPicker.querySelectorAll('input')];
+    function filterRows(search, container, rows) {
+        const term = search.value.toLowerCase().trim();
+        for (const row of rows) {
+            row.hidden = !row.querySelector('span').textContent.toLowerCase().includes(term);
+        }
+        container.classList.toggle('no-results', !rows.some(row => !row.hidden));
+        container.scrollTop = 0;
+    }
+    const projectSearch = document.getElementById('projectSearch');
+    const personSearch = document.getElementById('personSearch');
+    const roster = teamForm.querySelector('.team-roster');
+    projectSearch.oninput = () => filterRows(projectSearch, projectPicker, [...projectPicker.children]);
+    personSearch.oninput = () => filterRows(personSearch, roster, [...roster.children]);
+
     function updateAssignments() {
-        const options = Array.from(projectPicker.selectedOptions);
+        const options = projectInputs.filter(input => input.checked);
+        document.getElementById('projectCount').textContent = options.length;
+        document.getElementById('projectError').hidden = true;
         for (const person of people) {
             const box = person.closest('label').nextElementSibling;
             person.disabled = (person.dataset.currentTeam && person.dataset.currentTeam !== teamForm.dataset.teamId)
                 || person.value === document.getElementById('teamLead').value;
             if (person.disabled) person.checked = false;
+            const status = person.closest('label').querySelector('.team-status');
+            status.textContent = person.disabled ? (person.value === document.getElementById('teamLead').value ? 'Team lead' : status.dataset.teamName) : '';
             box.replaceChildren();
             if (!person.checked) continue;
             for (const option of options) {
@@ -201,23 +229,33 @@
                 input.type = 'checkbox';
                 input.name = 'member_projects[' + person.value + '][]';
                 input.value = option.value;
-                input.checked = options.length === 1 || person.projects.has(option.value);
+                if (options.length === 1) person.projects.add(option.value);
+                input.checked = person.projects.has(option.value);
                 input.onchange = () => {
                     if (input.checked) person.projects.add(input.value);
                     else person.projects.delete(input.value);
                 };
-                label.append(input, ' ' + option.text);
+                label.append(input, ' ' + option.nextElementSibling.textContent);
                 box.append(label);
             }
         }
+        document.getElementById('peopleCount').textContent = [...people].filter(input => input.checked).length;
     }
     teamForm.addEventListener('change', event => {
-        if (event.target.matches('#teamProject, #teamLead, [name="members[]"]')) updateAssignments();
+        if (event.target.matches('#teamProject input, #teamLead, [name="members[]"]')) updateAssignments();
     });
     teamForm.addEventListener('submit', event => {
+        if (!projectInputs.some(input => input.checked)) {
+            event.preventDefault();
+            document.getElementById('projectError').hidden = false;
+            projectSearch.focus();
+            return;
+        }
         for (const person of people) {
             if (person.checked && !person.closest('label').nextElementSibling.querySelector('input:checked')) {
                 event.preventDefault();
+                personSearch.value = '';
+                personSearch.oninput();
                 person.focus();
                 alert('Choose at least one project for ' + person.closest('label').textContent.trim());
                 return;
@@ -231,7 +269,9 @@
 
         teamForm.reset();
         teamForm.dataset.teamId = team?.id ?? '';
-        for (const option of projectPicker.options) option.selected = team?.projects.includes(Number(option.value)) ?? false;
+        projectSearch.oninput();
+        personSearch.oninput();
+        for (const option of projectInputs) option.checked = team?.projects.includes(Number(option.value)) ?? false;
         teamForm.querySelectorAll('[name="members[]"]').forEach(input => {
             input.checked = Boolean(team?.members[input.value]);
             input.projects = new Set((team?.members[input.value] ?? []).map(String));

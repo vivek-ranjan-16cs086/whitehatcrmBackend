@@ -232,7 +232,7 @@ class ApiController extends BaseController
             // Refresh user data
             $user->refresh();
 
-            $userData = [
+            $userData = (new UserResource($user))->resolve() + [
                 'id' => $user->id,
                 'email' => $user->email,
 				'name' => $user->name,

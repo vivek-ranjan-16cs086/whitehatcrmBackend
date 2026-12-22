@@ -75,7 +75,7 @@ class TeamManagementTest extends TestCase
         ])->assertSessionHasNoErrors()->assertRedirect();
         $project = Project::sole();
         $this->assertSame('4 BHK', $project->inventory);
-        $this->get(route('admin.teams.index'))->assertSee('<option value="'.$project->id.'">Example Heights</option>', false);
+        $this->get(route('admin.teams.index'))->assertSee('name="project_ids[]" value="'.$project->id.'"', false)->assertSee('Example Heights');
         $this->post(route('admin.teams.store'), [
             'name' => 'Sales & Support', 'project_id' => $project->id, 'team_lead_id' => $admin->id,
         ])->assertSessionHasNoErrors()->assertRedirect();

@@ -38,11 +38,8 @@ class TeamController extends BaseController
     {
         $user = $request->user();
         $admin = $user->hasRole('super-admin', 'web');
-        $restrictProject = !$admin && $user->isSalesperson();
-        $allowed = $restrictProject ? $user->assignedProjectIds() : [];
         $teams = $user->visibleApiTeams()
-            ->with(['project' => fn ($project) => $project->select('id', 'name')
-                ->when($restrictProject, fn ($query) => $query->whereKey($allowed)->where('enable', true)),
+            ->with(['project:id,name,enable',
                 'projects:id,name,enable', 'memberProjects:id,name',
                 'teamLead:id,name', 'members' => fn ($members) => $members
                 ->whereDoesntHave('roles', fn ($q) => $q->where('name', 'super-admin'))
@@ -54,17 +51,23 @@ class TeamController extends BaseController
 
         return $this->sendResponse('Teams retrieved.', [
             'read_only' => !$admin,
-            'teams' => $teams->map(fn ($team) => [
+            'teams' => $teams->map(function ($team) use ($user, $admin) {
+                $manager = $admin || $team->team_lead_id == $user->id;
+                $assigned = $manager ? [] : $team->memberProjectIds($user->id);
+                $projects = $team->projectList()
+                    ->filter(fn ($p) => $manager || ($p->enable && in_array($p->id, $assigned)))
+                    ->map->only(['id', 'name'])->values();
+                return [
                 'id' => $team->id,
                 'name' => $team->name,
-                'project' => $team->project,
-                'projects' => $team->projectList()->filter(fn ($p) => !$restrictProject || ($p->enable && in_array($p->id, $allowed)))
-                    ->map->only(['id', 'name'])->values(),
+                'project' => $projects->firstWhere('id', $team->project_id) ?? $projects->first(),
+                'projects' => $projects,
                 'team_lead' => $team->teamLead?->only('id', 'name'),
                 'members' => $team->members->map(fn ($member) => $member->only('id', 'name') +
                     ($admin || $team->team_lead_id == $user->id || $member->id == $user->id
                         ? ['project_ids' => $team->memberProjectIds($member->id)] : [])),
-            ]),
+                ];
+            }),
         ]);
     }
 

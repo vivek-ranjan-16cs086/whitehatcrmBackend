@@ -138,10 +138,8 @@ class User extends Authenticatable implements JWTSubject
         }
 
         return $teams->where(function ($query) {
-            $query->where('team_lead_id', $this->id);
-            if ($this->isSalesperson()) {
-                $query->orWhereHas('members', fn ($members) => $members->whereKey($this->id));
-            }
+            $query->where('team_lead_id', $this->id)
+                ->orWhereHas('members', fn ($members) => $members->whereKey($this->id));
         });
     }
 

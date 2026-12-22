@@ -133,7 +133,7 @@ class AuthController extends BaseController
             $token = Auth::guard('api')->login($user);
 
             return $this->sendResponse('Account created successfully', [
-                'user' => $user,
+                'user' => $user->toArray() + (new UserResource($user))->resolve(),
                 'access_token' => $token,
                 'token_type' => 'Bearer',
                 'expires_in' => Auth::guard('api')->factory()->getTTL() * 60

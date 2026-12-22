@@ -19,6 +19,30 @@ class ApiTeamTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_business_executive_receives_assignments_on_login_profile_and_team_requests(): void
+    {
+        [$manager, $seller] = User::factory()->count(2)->create();
+        $seller->assignRole(Role::findOrCreate('Business Executive', 'web'));
+        $first = Project::create(['name' => 'A', 'email' => 'a@example.test', 'phone' => '1234567890', 'enable' => true]);
+        $second = Project::create(['name' => 'B', 'email' => 'b@example.test', 'phone' => '1234567890', 'enable' => true]);
+        $team = Team::create(['name' => 'North', 'team_lead_id' => $manager->id, 'project_id' => $first->id]);
+        $team->projects()->attach([$first->id, $second->id]);
+        $team->members()->attach($seller);
+        $team->memberProjects()->attach($second->id, ['user_id' => $seller->id]);
+
+        $token = $this->postJson('/api/v1/sign-in', ['email' => $seller->email, 'password' => 'password'])
+            ->assertOk()->assertJsonPath('data.user.teams.0.name', 'North')
+            ->assertJsonPath('data.user.projects.0.id', $second->id)->json('data.access_token');
+        $this->withToken($token);
+        $this->getJson('/api/v1/user')->assertOk()->assertJsonPath('data.teams.0.projects.0.name', 'B')
+            ->assertJsonCount(1, 'data.projects');
+        $this->postJson('/api/v1/update-profile', ['address' => 'North'])->assertOk()
+            ->assertJsonPath('data.teams.0.id', $team->id)->assertJsonPath('data.projects.0.name', 'B');
+        $this->getJson('/api/v1/teams')->assertOk()->assertJsonCount(1, 'data.teams.0.projects')
+            ->assertJsonPath('data.teams.0.project.id', $second->id);
+        $this->getJson('/api/v1/projects')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $second->id);
+    }
+
     public function test_one_team_per_seller_and_project_access_within_that_team(): void
     {
         [$admin, $manager, $seller] = User::factory()->count(3)->create();
