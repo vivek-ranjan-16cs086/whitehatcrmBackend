@@ -19,6 +19,43 @@ class ApiTeamTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_one_team_per_seller_and_project_access_within_that_team(): void
+    {
+        [$admin, $manager, $seller] = User::factory()->count(3)->create();
+        $admin->assignRole(Role::findOrCreate('super-admin', 'web'));
+        $seller->assignRole(Role::findOrCreate('Sales Person', 'web'));
+        [$a, $b, $c, $outside] = collect(['A', 'B', 'C', 'D'])->map(fn ($name) => Project::create([
+            'name' => $name, 'email' => "$name@example.test", 'phone' => '1234567890', 'enable' => true,
+        ]));
+        $payload = [
+            'name' => 'North', 'team_lead_id' => $manager->id, 'members' => [$seller->id],
+            'project_ids' => [$a->id, $b->id, $c->id],
+            'member_projects' => [$seller->id => [$a->id, $b->id]],
+        ];
+        $this->actingAs($admin, 'api');
+        $this->postJson('/api/v1/teams', array_replace($payload, [
+            'member_projects' => [$seller->id => [$outside->id]],
+        ]))->assertUnprocessable();
+        $this->postJson('/api/v1/teams', $payload)->assertCreated()->assertJsonCount(3, 'data.projects');
+        $team = Team::sole();
+        $this->postJson('/api/v1/teams', $payload)->assertUnprocessable();
+        $this->getJson('/api/v1/users/'.$seller->id)->assertOk()->assertJsonCount(2, 'data.teams.0.projects');
+        $this->actingAs($seller, 'api')->getJson('/api/v1/projects')->assertOk()->assertJsonCount(2, 'data');
+        $this->getJson('/api/v1/projects/'.$c->id)->assertNotFound();
+        $this->getJson('/api/v1/teams')->assertOk()->assertJsonCount(2, 'data.teams.0.projects');
+        foreach ([$a, $b, $c, $outside] as $project) {
+            Lead::create(['name' => 'Buyer', 'assigned_to' => $seller->id, 'project_id' => $project->id]);
+        }
+        $this->actingAs($manager, 'api')->getJson('/api/v1/projects')->assertOk()->assertJsonCount(3, 'data');
+        $this->getJson("/api/v1/teams/$team->id/activity?tab=leads")->assertOk()->assertJsonPath('data.total', 2);
+        $this->actingAs($admin, 'web')->get(route('admin.teams.index'))->assertOk()->assertSee('North');
+        $url = route('admin.users.team', $seller);
+        $same = ['previous_id' => $team->id, 'team_id' => $team->id];
+        $this->patchJson($url, $same + ['project_ids' => [$outside->id]])->assertUnprocessable();
+        $this->patchJson($url, $same + ['project_ids' => [$b->id, $c->id]])->assertOk();
+        $this->assertEqualsCanonicalizing([$b->id, $c->id], $seller->assignedProjectIds());
+    }
+
     public function test_salesperson_only_sees_their_team_roster(): void
     {
         $seller = User::factory()->create();
@@ -32,7 +69,7 @@ class ApiTeamTest extends TestCase
         $this->getJson("/api/v1/teams?team_id=$other->id")->assertOk()
             ->assertJsonPath('data.read_only', true)->assertJsonCount(1, 'data.teams')
             ->assertJsonPath('data.teams.0.id', $team->id)
-            ->assertJsonPath('data.teams.0.project', null)
+            ->assertJsonPath('data.teams.0.project.id', $project->id)
             ->assertJsonPath('data.teams.0.members.0.id', $seller->id);
         $this->getJson("/api/v1/teams/$team->id/activity")->assertNotFound();
         $this->getJson("/api/v1/teams/$other->id/activity")->assertNotFound();

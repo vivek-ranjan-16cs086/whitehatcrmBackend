@@ -76,7 +76,15 @@ class UserController extends Controller
                 $query->where('enable', $request->account === 'enabled');
             }
             if ($request->filled('project_id')) {
-                $query->where('project_id', $request->integer('project_id') ?: null);
+                $projectId = $request->integer('project_id');
+                $query->where(function ($q) use ($projectId) {
+                    $q->where(fn ($legacy) => $legacy->doesntHave('memberTeams')->doesntHave('ledTeams')
+                        ->where('project_id', $projectId ?: null));
+                    if ($projectId) {
+                        $q->orWhereIn('users.id', DB::table('team_member_projects')->select('user_id')->where('project_id', $projectId))
+                            ->orWhereHas('ledTeams.projects', fn ($projects) => $projects->whereKey($projectId));
+                    }
+                });
             }
 			
 			$totalRecords = \App\Models\User::count();
@@ -103,6 +111,7 @@ class UserController extends Controller
 
 				$roleName = $user->roles->first()?->name ?? 'None';
 				$id = base64_encode($user->id);
+                $teams = $user->teamSummaries();
 
 				$data[] = [
 					'serialNo' => $sno++,
@@ -117,8 +126,8 @@ class UserController extends Controller
                     'last_call' => $user->calls_max_created_at,
                     'call_label' => $this->activityTime($user->calls_max_created_at ? Carbon::parse($user->calls_max_created_at) : null),
                     'attempts' => $user->calls_count,
-                    'project' => $user->project?->name,
-                    'teams' => $user->teamSummaries(),
+                    'project' => $teams ? collect($teams)->pluck('projects')->flatten(1)->unique('id')->implode('name', ', ') : $user->project?->name,
+                    'teams' => $teams,
                     'team_url' => $user->hasRole('super-admin', 'web') ? null : route('admin.users.team', $user),
                     'image' => $user->profile_pic ? \Illuminate\Support\Facades\Storage::disk('public')->url($user->profile_pic) : null,
 					'role'     => $roleName,
@@ -144,9 +153,10 @@ class UserController extends Controller
 
 		$employeeManagement = $request->routeIs('admin.employees.*');
         $projects = \App\Models\Project::orderBy('name')->get(['id', 'name']);
-        $teamOptions = Team::orderBy('name')->get(['id', 'name', 'project_id'])->map(fn ($team) => [
+        $teamOptions = Team::with(['projects:id,name', 'project:id,name'])->orderBy('name')->get()->map(fn ($team) => [
             'id' => $team->id,
-            'label' => $team->name.' ('.$projects->find($team->project_id)?->name.')',
+            'label' => $team->name,
+            'projects' => $team->projectList()->map->only(['id', 'name'])->values(),
         ]);
         return view('admin.users.index', compact('roles', 'employeeManagement', 'projects', 'teamOptions'));
 	}
@@ -157,6 +167,8 @@ class UserController extends Controller
         $data = $request->validate([
             'previous_id' => 'present|nullable|integer|min:1',
             'team_id' => 'present|nullable|integer|min:1|exists:teams,id',
+            'project_ids' => 'sometimes|array|min:1',
+            'project_ids.*' => 'integer|distinct|min:1',
         ]);
 
         DB::transaction(function () use ($user, $data) {
@@ -168,11 +180,19 @@ class UserController extends Controller
             if ($next) {
                 $team = Team::lockForUpdate()->findOrFail($next);
                 abort_if($team->team_lead_id == $user->id, 422, 'This user already leads that team.');
-                abort_if($current->contains($next), 409, 'Already assigned to this team.');
-                $user->memberTeams()->attach($next);
+                $allowed = $team->projectList()->modelKeys();
+                $selected = $data['project_ids'] ?? (count($allowed) === 1 ? $allowed : []);
+                abort_if(!$selected || array_diff($selected, $allowed), 422, 'Choose projects from the selected team.');
+                if ($team->projects->isEmpty()) {
+                    $team->projects()->sync($allowed);
+                }
             }
             if ($previous) {
                 $user->memberTeams()->detach($previous);
+            }
+            if ($next) {
+                $user->memberTeams()->attach($next);
+                $team->memberProjects()->attach($selected, ['user_id' => $user->id]);
             }
         });
 

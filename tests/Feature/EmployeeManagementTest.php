@@ -28,9 +28,8 @@ class EmployeeManagementTest extends TestCase
         $change($east->id, $lead->id)->assertUnprocessable();
         $change($east->id, $west->id)->assertOk()->assertJsonFragment(['name' => 'West']);
         $change($east->id, null)->assertStatus(409);
-        $east->members()->attach($employee);
-        $change($west->id, null)->assertOk()->assertJsonCount(2, 'teams');
-        $this->assertTrue($employee->memberTeams()->first()->is($east));
+        $change($west->id, null)->assertOk()->assertJsonCount(1, 'teams');
+        $this->assertCount(0, $employee->memberTeams);
         $this->assertTrue($employee->ledTeams()->first()->is($lead));
         $this->patchJson(route('admin.users.team', $admin), ['previous_id' => null, 'team_id' => $east->id])->assertForbidden();
     }
@@ -42,17 +41,15 @@ class EmployeeManagementTest extends TestCase
         $project = Project::create(['name' => 'North', 'email' => 'north@example.com', 'phone' => '9876543210']);
         $east = Team::create(['name' => 'East', 'project_id' => $project->id, 'team_lead_id' => $admin->id]);
         $west = Team::create(['name' => 'West', 'project_id' => $project->id]);
-        $east->members()->attach($admin);
         $west->members()->attach($admin);
         $teams = [
-            ['id' => $east->id, 'name' => 'East', 'is_lead' => true],
-            ['id' => $west->id, 'name' => 'West', 'is_lead' => false],
+            ['id' => $east->id, 'name' => 'East', 'is_lead' => true, 'projects' => [$project->only('id', 'name')]],
+            ['id' => $west->id, 'name' => 'West', 'is_lead' => false, 'projects' => [$project->only('id', 'name')]],
         ];
         $this->actingAs($admin)->withHeader('X-Requested-With', 'XMLHttpRequest');
         foreach (['admin.users.index', 'admin.employees.index'] as $route) {
             $this->getJson(route($route, ['start' => 0, 'length' => 10]))->assertOk()->assertJsonPath('data.0.teams', $teams);
         }
-        $east->members()->detach($admin);
         $this->actingAs($admin, 'api');
         foreach (['users', 'all-users'] as $endpoint) {
             $this->getJson('/api/v1/'.$endpoint)->assertOk()->assertJsonPath('data.0.teams', $teams);

@@ -150,9 +150,23 @@ class User extends Authenticatable implements JWTSubject
         return $this->belongsToMany(Team::class);
     }
 
+    public function assignedProjectIds(): array
+    {
+        $member = $this->memberTeams()->first();
+        $led = $this->ledTeams()->with(['projects', 'project'])->get();
+        $ids = $member ? $member->memberProjectIds($this->id) : ($led->isEmpty() ? array_filter([$this->project_id]) : []);
+        foreach ($led as $team) {
+            $ids = array_merge($ids, $team->projectList()->modelKeys());
+        }
+        return array_values(array_unique($ids));
+    }
+
     public function scopeWithTeams($query)
     {
-        return $query->with(['memberTeams:id,name,team_lead_id', 'ledTeams:id,name,team_lead_id']);
+        foreach (['memberTeams', 'ledTeams'] as $relation) {
+            $query->with(["$relation:id,name,team_lead_id,project_id", "$relation.projects:id,name", "$relation.project:id,name"]);
+        }
+        return $query->with('memberTeams.memberProjects:id,name');
     }
 
     public function teamSummaries(): array
@@ -162,6 +176,9 @@ class User extends Authenticatable implements JWTSubject
                 'id' => $team->id,
                 'name' => $team->name,
                 'is_lead' => (int) $team->team_lead_id === (int) $this->id,
+                'projects' => $team->projectList()
+                    ->when($team->team_lead_id != $this->id, fn ($projects) => $projects->whereIn('id', $team->memberProjectIds($this->id)))
+                    ->map->only(['id', 'name'])->values()->all(),
             ])->all();
     }
 

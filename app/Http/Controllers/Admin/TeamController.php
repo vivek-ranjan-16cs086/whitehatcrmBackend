@@ -15,17 +15,18 @@ class TeamController extends Controller
     public function index(Request $request)
     {
         if (!$request->user()->hasRole('super-admin', 'web')) {
-            $teams = $request->user()->ledTeams()->with('project')->withCount('members')->orderBy('name')->get();
+            $teams = $request->user()->ledTeams()->with(['project', 'projects'])->withCount('members')->orderBy('name')->get();
             abort_if($teams->isEmpty(), 403);
 
             return view('admin.teams.mine', compact('teams'));
         }
         $search = trim((string) $request->query('search', ''));
-        $teams = Team::with(['project:id,name', 'teamLead:id,name', 'members:id,name'])
+        $teams = Team::with(['project:id,name', 'projects:id,name', 'memberProjects:id,name', 'teamLead:id,name', 'members:id,name'])
             ->when($search !== '', function ($query) use ($search) {
                 $query->where(function ($query) use ($search) {
                     $query->where('name', 'like', "%{$search}%")
                         ->orWhereHas('project', fn ($q) => $q->where('name', 'like', "%{$search}%"))
+                        ->orWhereHas('projects', fn ($q) => $q->where('name', 'like', "%{$search}%"))
                         ->orWhereHas('teamLead', fn ($q) => $q->where('name', 'like', "%{$search}%"));
                 });
             })->orderBy('name')->orderBy('id')->paginate(20)->withQueryString();
@@ -33,7 +34,7 @@ class TeamController extends Controller
         return view('admin.teams.index', [
             'teams' => $teams, 'search' => $search,
             'projects' => Project::orderBy('name')->get(['id', 'name']),
-            'users' => User::with('roles')->orderBy('name')->get(['id', 'name', 'email']),
+            'users' => User::with(['roles', 'memberTeams:id,name'])->orderBy('name')->get(['id', 'name', 'email']),
         ]);
     }
 

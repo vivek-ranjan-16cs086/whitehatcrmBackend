@@ -19,8 +19,8 @@ class ProjectController extends BaseController
         if (!$user->hasRole('super-admin', 'web')) {
             $query->where('enable', true)
                 ->select('id', 'name', 'enable', 'brochure_path', 'price_list_path');
-            if ($user->isSalesperson()) {
-                $query->whereKey($user->project_id);
+            if ($user->isSalesperson() || $user->memberTeams()->exists() || $user->ledTeams()->exists()) {
+                $query->whereKey($user->assignedProjectIds());
             }
         }
 

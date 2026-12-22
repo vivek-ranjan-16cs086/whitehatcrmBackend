@@ -15,7 +15,7 @@ class TeamController extends BaseController
         $team = new Team();
         $writer->save($request, $team);
 
-        return $this->sendResponse('Team created.', $team, 201);
+        return $this->sendResponse('Team created.', $team->load('projects:id,name'), 201);
     }
 
     public function update(Request $request, Team $team, TeamWriter $writer)
@@ -23,7 +23,7 @@ class TeamController extends BaseController
         abort_unless($request->user()->hasRole('super-admin', 'web'), 403);
         $writer->save($request, $team);
 
-        return $this->sendResponse('Team updated.', $team);
+        return $this->sendResponse('Team updated.', $team->load('projects:id,name'));
     }
 
     public function destroy(Request $request, Team $team)
@@ -39,9 +39,11 @@ class TeamController extends BaseController
         $user = $request->user();
         $admin = $user->hasRole('super-admin', 'web');
         $restrictProject = !$admin && $user->isSalesperson();
+        $allowed = $restrictProject ? $user->assignedProjectIds() : [];
         $teams = $user->visibleApiTeams()
             ->with(['project' => fn ($project) => $project->select('id', 'name')
-                ->when($restrictProject, fn ($query) => $query->whereKey($user->project_id)->where('enable', true)),
+                ->when($restrictProject, fn ($query) => $query->whereKey($allowed)->where('enable', true)),
+                'projects:id,name,enable', 'memberProjects:id,name',
                 'teamLead:id,name', 'members' => fn ($members) => $members
                 ->whereDoesntHave('roles', fn ($q) => $q->where('name', 'super-admin'))
                 ->select('users.id', 'users.name')->orderBy('name')])
@@ -56,8 +58,12 @@ class TeamController extends BaseController
                 'id' => $team->id,
                 'name' => $team->name,
                 'project' => $team->project,
+                'projects' => $team->projectList()->filter(fn ($p) => !$restrictProject || ($p->enable && in_array($p->id, $allowed)))
+                    ->map->only(['id', 'name'])->values(),
                 'team_lead' => $team->teamLead?->only('id', 'name'),
-                'members' => $team->members->map(fn ($member) => $member->only('id', 'name')),
+                'members' => $team->members->map(fn ($member) => $member->only('id', 'name') +
+                    ($admin || $team->team_lead_id == $user->id || $member->id == $user->id
+                        ? ['project_ids' => $team->memberProjectIds($member->id)] : [])),
             ]),
         ]);
     }
@@ -78,6 +84,7 @@ class TeamController extends BaseController
                 'member_name' => $names[$member] ?? null,
                 'lead_id' => $lead?->id,
                 'lead_name' => $lead?->name,
+                'project_id' => $lead?->project_id,
                 'created_at' => $row->created_at,
             ] + match ($tab) {
                 'leads' => $row->only('status', 'type', 'visit_status', 'visit_date', 'follow_up_date'),

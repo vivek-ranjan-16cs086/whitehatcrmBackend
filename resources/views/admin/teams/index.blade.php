@@ -51,7 +51,7 @@
                     <dl class="team-card-details">
                         <div>
                             <dt><i class="bi bi-buildings" aria-hidden="true"></i> Project</dt>
-                            <dd>{{ $team->project?->name ?? 'No project assigned' }}</dd>
+                            <dd>{{ $team->projectList()->implode('name', ', ') ?: 'No project assigned' }}</dd>
                         </div>
                         <div>
                             <dt><i class="bi bi-person" aria-hidden="true"></i> Team lead</dt>
@@ -59,11 +59,11 @@
                         </div>
                     </dl>
                     <div class="team-card-actions">
-                        @if($team->project_id)
+                        @if($team->projectList()->isNotEmpty())
                             <a class="btn btn-sm btn-outline-primary" href="{{ route('admin.teams.activity', $team) }}">Activity ({{ $team->members->count() }})</a>
                         @endif
                         <button type="button" class="btn btn-sm btn-outline-secondary js-edit-team" aria-label="Edit {{ $team->name }}"
-                            data-team="{{ json_encode($team->only('name', 'project_id', 'team_lead_id') + ['members' => $team->members->modelKeys()]) }}" data-url="{{ route('admin.teams.update', $team) }}"
+                            data-team="{{ json_encode($team->only('id', 'name', 'team_lead_id') + ['projects' => $team->projectList()->modelKeys(), 'members' => $team->members->mapWithKeys(fn ($person) => [$person->id => $team->memberProjectIds($person->id)])]) }}" data-url="{{ route('admin.teams.update', $team) }}"
                             data-bs-toggle="modal" data-bs-target="#teamModal">
                             <i class="bi bi-pencil me-1" aria-hidden="true"></i> Edit
                         </button>
@@ -113,9 +113,8 @@
                     <input id="teamName" name="name" class="form-control" maxlength="255" required>
                 </div>
                 <div>
-                    <label for="teamProject" class="form-label">Project</label>
-                    <select id="teamProject" name="project_id" class="form-select" required>
-                        <option value="">Select project</option>
+                    <label for="teamProject" class="form-label">Projects (select one or more)</label>
+                    <select id="teamProject" name="project_ids[]" class="form-select" multiple required size="4">
                         @foreach($projects as $project)
                             <option value="{{ $project->id }}">{{ $project->name }}</option>
                         @endforeach
@@ -133,13 +132,15 @@
                 <fieldset class="mt-3">
                     <legend class="fs-6">Salespeople</legend>
                     <input type="hidden" name="sync_members" value="1">
-                    <div class="border rounded p-2 overflow-auto" style="max-height: 12rem">
+                    <div class="border rounded p-2 overflow-auto" style="max-height: 18rem">
                         @forelse($users as $person)
                             @unless($person->hasRole('super-admin', 'web'))
                                 <label class="d-block py-1">
-                                    <input type="checkbox" name="members[]" value="{{ $person->id }}">
+                                    <input type="checkbox" name="members[]" data-current-team="{{ $person->memberTeams->first()?->id }}" value="{{ $person->id }}">
                                     {{ $person->name }} ({{ $person->email }})
+                                    <small class="text-muted">{{ $person->memberTeams->first()?->name }}</small>
                                 </label>
+                                <div class="member-projects ms-3"></div>
                             @endunless
                         @empty
                             No salespeople available.
@@ -181,22 +182,68 @@
     const teamName = document.getElementById('teamName');
     const teamModal = document.getElementById('teamModal');
 
+    const projectPicker = document.getElementById('teamProject');
+    const people = teamForm.querySelectorAll('[name="members[]"]');
+
+    function updateAssignments() {
+        const options = Array.from(projectPicker.selectedOptions);
+        for (const person of people) {
+            const box = person.closest('label').nextElementSibling;
+            person.disabled = (person.dataset.currentTeam && person.dataset.currentTeam !== teamForm.dataset.teamId)
+                || person.value === document.getElementById('teamLead').value;
+            if (person.disabled) person.checked = false;
+            box.replaceChildren();
+            if (!person.checked) continue;
+            for (const option of options) {
+                const label = document.createElement('label');
+                label.className = 'me-3 mb-1';
+                const input = document.createElement('input');
+                input.type = 'checkbox';
+                input.name = 'member_projects[' + person.value + '][]';
+                input.value = option.value;
+                input.checked = options.length === 1 || person.projects.has(option.value);
+                input.onchange = () => {
+                    if (input.checked) person.projects.add(input.value);
+                    else person.projects.delete(input.value);
+                };
+                label.append(input, ' ' + option.text);
+                box.append(label);
+            }
+        }
+    }
+    teamForm.addEventListener('change', event => {
+        if (event.target.matches('#teamProject, #teamLead, [name="members[]"]')) updateAssignments();
+    });
+    teamForm.addEventListener('submit', event => {
+        for (const person of people) {
+            if (person.checked && !person.closest('label').nextElementSibling.querySelector('input:checked')) {
+                event.preventDefault();
+                person.focus();
+                alert('Choose at least one project for ' + person.closest('label').textContent.trim());
+                return;
+            }
+        }
+    });
+
     teamModal.addEventListener('show.bs.modal', function (event) {
         const button = event.relatedTarget;
         const team = button?.dataset.team ? JSON.parse(button.dataset.team) : null;
 
         teamForm.reset();
+        teamForm.dataset.teamId = team?.id ?? '';
+        for (const option of projectPicker.options) option.selected = team?.projects.includes(Number(option.value)) ?? false;
         teamForm.querySelectorAll('[name="members[]"]').forEach(input => {
-            input.checked = team?.members.map(String).includes(input.value) ?? false;
+            input.checked = Boolean(team?.members[input.value]);
+            input.projects = new Set((team?.members[input.value] ?? []).map(String));
         });
         teamForm.action = team ? button.dataset.url : teamStoreUrl;
         document.getElementById('teamMethod').value = team ? 'PUT' : 'POST';
         document.getElementById('teamModalTitle').textContent = team ? 'Edit Team' : 'Add Team';
         if (team) {
             teamName.value = team.name;
-            document.getElementById('teamProject').value = team.project_id ?? '';
             document.getElementById('teamLead').value = team.team_lead_id ?? '';
         }
+        updateAssignments();
     });
     teamModal.addEventListener('shown.bs.modal', () => teamName.focus());
 

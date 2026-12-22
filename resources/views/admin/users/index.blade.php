@@ -1068,24 +1068,65 @@ complete: function() {
                 select.add(new Option(current.name, current.id, true, true));
             }
             cell.append(select);
+            if (current) {
+                const edit = document.createElement('button');
+                edit.type = 'button';
+                edit.className = 'btn btn-link btn-sm p-0 team-project-edit';
+                edit.textContent = 'Edit projects';
+                cell.append(edit);
+            }
         }
         return cell.outerHTML;
     }
 
-    $(document).on('change', '#users-table .team-picker', async function () {
+    $(document).on('click', '#users-table .team-project-edit', function () {
+        changeTeam.call(this.previousElementSibling, true);
+    });
+    $(document).on('change', '#users-table .team-picker', function () {
+        changeTeam.call(this, false);
+    });
+
+    async function changeTeam(editProjects) {
         const table = $('#users-table').DataTable();
         const row = table.row(this.closest('tr')).data();
         const previous = this.dataset.previous;
         const next = this.value;
         const to = this.selectedOptions[0].textContent;
         this.value = previous;
-        if (teamChangePending || previous === next) return;
+        if (teamChangePending || (!editProjects && previous === next)) return;
         teamChangePending = true;
         this.disabled = true;
         try {
+            const content = document.createElement('div');
+            content.textContent = editProjects ? `Projects for ${row.name} in ${to}` :
+                `Change ${row.name}'s team from ${this.selectedOptions[0].textContent} to ${to}?`;
+            const projects = teamOptions.find(team => team.id == next)?.projects || [];
+            const assigned = row.teams.find(team => team.id == next)?.projects || [];
+            if (next && !projects.length) {
+                await Swal.fire('No projects available', 'Assign projects in Team Management first.', 'warning');
+                return;
+            }
+            for (const project of projects) {
+                const label = document.createElement('label');
+                label.className = 'd-block text-start mt-2';
+                const input = document.createElement('input');
+                input.type = 'checkbox';
+                input.value = project.id;
+                input.checked = projects.length === 1 || assigned.some(item => item.id === project.id);
+                label.append(input, ' ' + project.name);
+                content.append(label);
+            }
             const result = await Swal.fire({
-                title: 'Change team?',
-                text: `Change ${row.name}'s team from ${this.selectedOptions[0].textContent} to ${to}?`,
+                title: editProjects ? 'Edit projects' : 'Change team?',
+                html: content,
+                preConfirm: () => {
+                    const ids = Array.from(content.querySelectorAll('input:checked'), input => input.value);
+                    if (next && !ids.length) {
+                        Swal.showValidationMessage('Select at least one project.');
+                        return false;
+                    }
+                    return ids;
+                },
                 icon: 'question',
                 showCancelButton: true,
                 confirmButtonText: 'Confirm change',
@@ -1095,7 +1136,7 @@ complete: function() {
             await $.ajax({
                 url: row.team_url, method: 'PATCH', dataType: 'json',
                 headers: {'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')},
-                data: {previous_id: previous, team_id: next}
+                data: {previous_id: previous, team_id: next, project_ids: result.value}
             });
             table.ajax.reload(null, false);
             Swal.fire({icon: 'success', title: 'Team updated', timer: 1300, showConfirmButton: false});
@@ -1106,7 +1147,7 @@ complete: function() {
             this.disabled = false;
             teamChangePending = false;
         }
-    });
+    }
 
     function loadAjaxList() {
 
