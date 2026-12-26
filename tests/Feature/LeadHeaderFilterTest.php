@@ -27,6 +27,7 @@ class LeadHeaderFilterTest extends TestCase
     {
         $admin = $this->admin();
         $owner = User::factory()->create(['name' => 'Actual Owner']);
+        $unusedOwner = User::factory()->create(['name' => 'Unused Owner']);
         $project = Project::create(['name' => 'Actual Project', 'email' => 'project@example.com', 'phone' => '1234567890']);
         $unused = Project::create(['name' => 'Unused Project', 'email' => 'unused@example.com', 'phone' => '1234567891']);
         foreach (['Buyer One', 'Buyer Two'] as $name) {
@@ -41,7 +42,10 @@ class LeadHeaderFilterTest extends TestCase
             $choices = array_values(array_filter($options[$field], fn ($option) => $option['value'] !== '__empty__'));
             $this->assertSame($enums->options($field), $choices, $field);
         }
-        $this->assertSame([['value' => (string) $owner->id, 'label' => 'Actual Owner']], $options['assigned_to']);
+        $assignedValues = array_column($options['assigned_to'], 'value');
+        $this->assertContains((string) $owner->id, $assignedValues);
+        $this->assertContains((string) $unusedOwner->id, $assignedValues);
+        $this->assertContains((string) $admin->id, $assignedValues);
         $this->assertSame([
             ['value' => (string) $project->id, 'label' => 'Actual Project'],
             ['value' => (string) $unused->id, 'label' => 'Unused Project'],

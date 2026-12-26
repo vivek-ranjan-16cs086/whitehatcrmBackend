@@ -23,10 +23,18 @@ class LeadHeaderFilterService
             $values = $values->filter(fn ($value) => $value !== null && $value !== '');
             $options[$field] = match (true) {
                 $field !== 'source_website' && isset(config('lead-enums')[$field]) => $this->enums->options($field),
-                $field === 'assigned_to' => User::with('roles')->whereIn('id', $values)->orderBy('name')->get()->map(fn ($owner) => [
-                    'value' => (string) $owner->id,
-                    'label' => $owner->name.($owner->roles->isNotEmpty() ? ' - '.$owner->roles->pluck('name')->join(', ') : ''),
-                ])->all(),
+                $field === 'assigned_to' => User::with('roles')
+                    ->when(
+                        ! $user->hasRole('super-admin', 'web') && ! $user->canViewAllLeads(),
+                        fn ($query) => $query->whereKey($user->id)
+                    )
+                    ->orderBy('name')
+                    ->get()
+                    ->map(fn ($owner) => [
+                        'value' => (string) $owner->id,
+                        'label' => $owner->name.($owner->roles->isNotEmpty() ? ' - '.$owner->roles->pluck('name')->join(', ') : ''),
+                    ])
+                    ->all(),
                 $field === 'project_id' => Project::visibleToApiUser($user)->orderBy('name')->orderBy('id')->get(['id', 'name'])->map(fn ($project) => ['value' => (string) $project->id, 'label' => $project->name])->all(),
                 $field === 'visit_date' => $values->map(fn ($value) => ['value' => Carbon::parse($value)->format('Y-m-d'), 'label' => Carbon::parse($value)->format('d M Y')])->unique('value')->values()->all(),
                 default => $values->map(fn ($value) => [
