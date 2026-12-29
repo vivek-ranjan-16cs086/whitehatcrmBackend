@@ -123,6 +123,11 @@ Route::prefix('v1')->group(function () {
 		
 	});
 	
+	Route::middleware('auth:api')->group(function () {
+	    Route::post('/leads/{leadId}/assign', [LeadController::class, 'assignLead'])->whereNumber('leadId');
+	    Route::post('/assign-lead', [LeadController::class, 'assignLead']);
+	});
+
 	Route::middleware(['auth:api', 'super-admin'])->group(function () {
 		Route::get('/call-stats', [EventController::class, 'getCallStats']);
         
@@ -131,8 +136,6 @@ Route::prefix('v1')->group(function () {
         Route::post('/users/{id}', [ApiController::class, 'updateUser']);
         Route::delete('/users/{id}', [ApiController::class, 'deleteUser']);
 		Route::get('/all-users', [ApiController::class, 'getAllUsers']);
-		Route::post('/leads/{leadId}/assign', [LeadController::class, 'assignLead'])->whereNumber('leadId');
-		Route::post('/assign-lead', [LeadController::class, 'assignLead']);
     });
 	
 	Route::get('/roles', [ApiController::class, 'getRoles']);

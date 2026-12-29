@@ -65,7 +65,7 @@
         ],
         "summary": "List all users",
         "operationId": "getAllUsers",
-        "description": "Requires the `super-admin` role.",
+        "description": "Super Admins can transfer any lead. Other authenticated users can transfer only leads currently assigned to themselves, including team leads transferring their own assigned leads. The destination may be any existing user.",
         "parameters": [
           {
             "name": "page",
@@ -103,6 +103,7 @@
           },
           "401": { "$ref": "#/components/responses/Http401" },
           "403": { "$ref": "#/components/responses/Http403" },
+          "404": { "$ref": "#/components/responses/Http404" },
           "503": { "$ref": "#/components/responses/Http503" }
         }
       }
@@ -2507,8 +2508,8 @@
           "Lead activity"
         ],
         "summary": "Assign a lead",
-        "operationId": "missingLeadAssignment",
-        "description": "Requires the `edit.lead` permission. Unavailable in this backend. The route references the missing `EventController::assignLead` method.",
+        "operationId": "assignLeadById",
+        "description": "Super Admins can transfer any lead. Other authenticated users can transfer only leads currently assigned to themselves, including team leads transferring their own assigned leads. The destination may be any existing user.",
         "parameters": [
           {
             "name": "leadId",
@@ -2520,17 +2521,44 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["assigned_to"],
+                "properties": {
+                  "assigned_to": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Destination user ID. Any existing user may be selected."
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
-          "401": { "$ref": "#/components/responses/Http401" },
-          "403": { "$ref": "#/components/responses/Http403" },
-          "500": {
-            "description": "The registered controller action is missing.",
+          "200": {
+            "description": "Lead assignment updated",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/Error" }
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "boolean" },
+                    "message": { "type": "string" },
+                    "data": { "$ref": "#/components/schemas/Lead" }
+                  }
+                }
               }
             }
           },
+          "401": { "$ref": "#/components/responses/Http401" },
+          "403": { "$ref": "#/components/responses/Http403" },
+          "404": { "$ref": "#/components/responses/Http404" },
+          "422": { "$ref": "#/components/responses/Http422" },
           "503": { "$ref": "#/components/responses/Http503" }
         }
       }

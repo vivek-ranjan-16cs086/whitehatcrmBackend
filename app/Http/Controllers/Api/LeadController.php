@@ -284,45 +284,40 @@ class LeadController extends BaseController
         if ($request->route('leadId') !== null) {
             $request->merge(['lead_id' => $request->route('leadId')]);
         }
-		try {
-			// Validation
-			$validated = $request->validate([
-				'lead_id'     => 'required|exists:leads,id',
-				'assigned_to' => 'required|exists:users,id',
-			]);
+        $validated = $request->validate([
+            'lead_id' => 'required|exists:leads,id',
+            'assigned_to' => 'required|exists:users,id',
+        ]);
 
-			// Find Lead
-			$lead = Lead::find($request->lead_id);
-			
-			$oldAssignedUserId = $lead->assigned_to;
-            $assignedUserId = $validated['assigned_to'] ?? null;
-            $lead->transferTo(User::findOrFail($assignedUserId), auth()->user());
-			
-			// If assignment changed → send notification
-			if (!empty($assignedUserId) && (string)$oldAssignedUserId !== (string)$assignedUserId) {  
-				try {
-					$notificationService->sendLeadAssignedNotification($assignedUserId, $lead);
-				} catch (\Exception $e) {
-					\Log::error('Notification error', [
-						'error' => $e->getMessage()
-					]);
-				}
-			}
+        $actor = $request->user('api');
+        $lead = Lead::findOrFail($validated['lead_id']);
+        if (
+            ! $actor->hasRole('super-admin', 'web') &&
+            (string) $lead->assigned_to !== (string) $actor->id
+        ) {
+            abort(404);
+        }
 
+        $oldAssignedUserId = $lead->assigned_to;
+        $assignedUserId = $validated['assigned_to'];
+        $lead->transferTo(User::findOrFail($assignedUserId), $actor);
 
-			return response()->json([
-				'status'  => true,
-				'message' => 'Lead assigned successfully',
-				'data'    => new LeadResource($lead) 
-			]);
+        if ((string) $oldAssignedUserId !== (string) $assignedUserId) {
+            try {
+                $notificationService->sendLeadAssignedNotification($assignedUserId, $lead);
+            } catch (\Throwable $e) {
+                \Log::error('Notification error', [
+                    'lead_id' => $lead->id,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
 
-		} catch (\Exception $e) {
-			return response()->json([
-				'status'  => false,
-				'message' => 'Something went wrong',
-				'error'   => $e->getMessage()
-			], 500);
-		}
+        return response()->json([
+            'status' => true,
+            'message' => 'Lead assigned successfully',
+            'data' => new LeadResource($lead),
+        ]);
 	}
 	
 	//for update status
