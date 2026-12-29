@@ -200,7 +200,7 @@
 								<label for="import_file" class="form-label">Excel or CSV file <span class="text-danger">*</span></label>
 								<input type="file" id="import_file" name="file" class="form-control" accept=".xlsx,.csv" required>
 								<div class="form-text">
-									Maximum size: 10 MB. Add <code>source_page_name</code> to include the Facebook page or form name.
+					Maximum size: 10 MB. Add <code>source_page_name</code> to include the Project Name.
 									Rows with duplicate phone numbers are skipped. Super admins receive one summary per upload with duplicates.
 								</div>
 							</div>
