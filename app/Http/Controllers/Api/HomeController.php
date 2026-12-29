@@ -36,6 +36,23 @@ class HomeController extends BaseController
             ->orderBy('follow_up_date')
             ->orderBy('id')
             ->get();
+        $activeLeads = Lead::where('assigned_to', $user->id)
+            ->where('status', 'active')
+            ->with([
+                'assignedUser',
+                'project',
+                'createdBy',
+                'updatedBy',
+                'subResponse.response',
+                'leadResponses' => fn ($responses) => $responses
+                    ->visibleTo($user)
+                    ->with('user')
+                    ->latest()
+                    ->take(2),
+            ])
+            ->orderBy('created_at')
+            ->orderBy('id')
+            ->get();
 
         return $this->sendResponse('Home data retrieved successfully', [
             'user' => [
@@ -50,6 +67,7 @@ class HomeController extends BaseController
             ...$metrics->forUser($user, $now),
             'decision_focus' => $focus,
             'expired_followups' => LeadResource::collection($expiredFollowUps),
+            'active_leads' => LeadResource::collection($activeLeads),
             'next_best_actions' => [
                 'overdue_followups' => [
                     'count' => $focus['breakdown']['overdue_followups']

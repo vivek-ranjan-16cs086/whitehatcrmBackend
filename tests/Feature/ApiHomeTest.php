@@ -163,6 +163,24 @@ class ApiHomeTest extends TestCase
         $this->getJson('/api/v1/due_followup_leads?attention=overdue&window_hours=12')->assertUnprocessable();
     }
 
+    public function test_home_active_leads_are_only_for_the_signed_in_user(): void
+    {
+        $admin = $this->viewer('super-admin');
+        $sales = $this->viewer('sales');
+        Lead::create(['name' => 'Admin active', 'status' => 'active', 'assigned_to' => $admin->id]);
+        Lead::create(['name' => 'Sales active', 'status' => 'active', 'assigned_to' => $sales->id]);
+        Lead::create(['name' => 'Admin follow-up', 'status' => 'follow_up', 'assigned_to' => $admin->id, 'follow_up_date' => now()->addHour()]);
+
+        $this->actingAs($admin, 'api')->getJson('/api/v1/home')->assertOk()
+            ->assertJsonCount(1, 'data.active_leads')
+            ->assertJsonPath('data.active_leads.0.name', 'Admin active')
+            ->assertJsonPath('data.active_leads.0.status', 'active');
+        $this->actingAs($sales, 'api')->getJson('/api/v1/home')->assertOk()
+            ->assertJsonCount(1, 'data.active_leads')
+            ->assertJsonPath('data.active_leads.0.name', 'Sales active')
+            ->assertJsonPath('data.active_leads.0.status', 'active');
+    }
+
     public function test_sales_can_select_projects_without_managing_them(): void
     {
         $sales = $this->viewer('sales');

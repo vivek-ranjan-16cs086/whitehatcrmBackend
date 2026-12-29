@@ -1697,6 +1697,7 @@
                         "follow_up_counts",
                         "decision_focus",
                         "expired_followups",
+                        "active_leads",
                         "next_best_actions"
                       ],
                       "properties": {
@@ -1777,7 +1778,12 @@
                         "expired_followups": {
                           "type": "array",
                           "description": "Expired follow-up leads in the same assignment scope as the home dashboard. Team-capable users receive all expired follow-ups; other lead viewers receive only leads assigned to the signed-in user.",
-                          "items": { "$ref": "#/components/schemas/Lead" }
+                          "items": { "$ref": "#/components/schemas/LeadResource" }
+                        },
+                        "active_leads": {
+                          "type": "array",
+                          "description": "Active leads assigned to the signed-in user. This list is always self-scoped, even for team-capable users.",
+                          "items": { "$ref": "#/components/schemas/LeadResource" }
                         },
                         "decision_focus": {
                           "type": "object",
@@ -6069,6 +6075,81 @@
               }
             }
           }
+        }
+      },
+      "LeadResource": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer" },
+          "name": { "type": "string" },
+          "phone": { "type": "string", "nullable": true },
+          "email": { "type": "string", "nullable": true },
+          "message": { "type": "string", "nullable": true },
+          "status": { "type": "string", "nullable": true },
+          "deactivate_reason": { "type": "string", "nullable": true },
+          "follow_up_date": { "type": "string", "format": "date-time", "nullable": true },
+          "visitStatus": { "type": "string", "nullable": true },
+          "visitDate": { "type": "string", "format": "date", "nullable": true },
+          "pageKey": { "type": "string", "nullable": true },
+          "pageName": { "type": "string", "nullable": true },
+          "meta_app_name": { "type": "string", "nullable": true },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": { "type": "integer" },
+                "user_id": { "type": "integer", "nullable": true },
+                "user_name": { "type": "string", "nullable": true },
+                "note": { "type": "string", "nullable": true },
+                "created_at": { "type": "string" }
+              }
+            }
+          },
+          "source_website": { "type": "string", "nullable": true },
+          "lead_source": { "type": "string", "nullable": true },
+          "budget": { "type": "string", "nullable": true },
+          "inventory": { "type": "string", "nullable": true },
+          "type": { "type": "string", "nullable": true },
+          "assigned_to": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "integer", "nullable": true },
+              "name": { "type": "string", "nullable": true }
+            }
+          },
+          "project_id": { "type": "integer", "nullable": true },
+          "project": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "integer", "nullable": true },
+              "name": { "type": "string", "nullable": true }
+            }
+          },
+          "created_by": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "integer", "nullable": true },
+              "name": { "type": "string", "nullable": true }
+            }
+          },
+          "updated_by": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "integer", "nullable": true },
+              "name": { "type": "string", "nullable": true }
+            }
+          },
+          "sub_response": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "integer", "nullable": true },
+              "name": { "type": "string", "nullable": true },
+              "response": { "type": "string", "nullable": true }
+            }
+          },
+          "created_at": { "type": "string" },
+          "updated_at": { "type": "string" }
         }
       },
       "Project": {
