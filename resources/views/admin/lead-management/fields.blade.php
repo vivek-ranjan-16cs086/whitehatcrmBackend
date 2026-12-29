@@ -6,7 +6,7 @@
 @endphp
 <div class="row g-3">
     @if($editing)
-        <div class="col-12"><p class="text-muted mb-0">Contact details, message, and page are read-only.</p></div>
+        <div class="col-12"><p class="text-muted mb-0">Contact details, message, and project name are read-only.</p></div>
     @endif
     @foreach($fields as $field => [$label, $kind])
         @php
