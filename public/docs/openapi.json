@@ -3,7 +3,7 @@
   "info": {
     "title": "ZidTrack API",
     "version": "1.0.0",
-    "description": "ZidTrack REST API for authentication, leads, teams' sales activity, notifications, and mobile chat."
+    "description": "ZidTrack REST API for authentication, leads, teams' sales activity, notifications, and mobile chat. API responses convert explicitly UTC ISO 8601 timestamps to Asia/Kolkata (+05:30). Date-only values, naive timestamps, and timestamps with non-UTC offsets are left unchanged."
   },
   "servers": [
     {

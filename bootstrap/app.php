@@ -30,6 +30,7 @@ return Application::configure(basePath: dirname(__DIR__))
 		 $middleware->append(
 			  \App\Http\Middleware\MaintenanceMode::class
 		 );
+        $middleware->appendToGroup('api', \App\Http\Middleware\ConvertApiTimezone::class);
         $middleware->alias([
             'super-admin' => \App\Http\Middleware\SuperAdminMiddleware::class,
             'api-lead-permission' => \App\Http\Middleware\EnsureApiLeadPermission::class,
