@@ -1670,7 +1670,7 @@
         ],
         "summary": "Get the signed-in user's home screen",
         "operationId": "getHome",
-        "description": "Requires `view.lead` or the Super Admin role. The JWT identifies the user. Super Admins and users with `view_team.lead` receive team totals, unassigned and expired cards, and Decision Focus. Other lead viewers receive only their assigned leads. Notification and due follow-up counts always belong to the signed-in user. The due count matches `GET /due_followup_leads` for the next 12 hours.",
+        "description": "Requires `view.lead` or the Super Admin role. The JWT identifies the user. Super Admins and users with `view_team.lead` receive team totals, unassigned and expired cards, Decision Focus, and all expired follow-ups. Other lead viewers receive only their assigned leads and assigned expired follow-ups. Notification and due follow-up counts always belong to the signed-in user. The due count matches `GET /due_followup_leads` for the next 12 hours.",
         "responses": {
           "200": {
             "description": "Home screen data",
@@ -1696,6 +1696,7 @@
                         "cards",
                         "follow_up_counts",
                         "decision_focus",
+                        "expired_followups",
                         "next_best_actions"
                       ],
                       "properties": {
@@ -1772,6 +1773,11 @@
                               "count": { "type": "integer", "minimum": 0 }
                             }
                           }
+                        },
+                        "expired_followups": {
+                          "type": "array",
+                          "description": "Expired follow-up leads in the same assignment scope as the home dashboard. Team-capable users receive all expired follow-ups; other lead viewers receive only leads assigned to the signed-in user.",
+                          "items": { "$ref": "#/components/schemas/Lead" }
                         },
                         "decision_focus": {
                           "type": "object",

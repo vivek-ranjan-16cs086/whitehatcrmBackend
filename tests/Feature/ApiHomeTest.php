@@ -148,7 +148,9 @@ class ApiHomeTest extends TestCase
 
         foreach ([[$admin, 3], [$sales, 1]] as [$viewer, $count]) {
             $this->actingAs($viewer, 'api')->getJson('/api/v1/home')->assertOk()
-                ->assertJsonPath('data.next_best_actions.overdue_followups.count', $count);
+                ->assertJsonPath('data.next_best_actions.overdue_followups.count', $count)
+                ->assertJsonCount($count, 'data.expired_followups')
+                ->assertJsonPath('data.expired_followups.0.status', 'follow_up_expired');
             foreach (['leads', 'get-leads', 'followup-leads', 'due_followup_leads'] as $route) {
                 $this->getJson("/api/v1/$route?attention=overdue")->assertOk()
                     ->assertJsonCount($count, 'data.leads')
