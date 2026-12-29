@@ -280,11 +280,7 @@ class ApiController extends BaseController
 			$pageId = $request->page ?? 1;
 			$perPage = 10;
 
-			$user = $request->user('api');
-			$query = $this->userService->getUsers($request)->where('enable', 1)->withCount('calls')->withMax('calls', 'created_at');
-			if (! $user->hasRole('super-admin', 'web')) {
-				$query->whereKey($user->id);
-			}
+			$query = $this->userService->getUsers($request)->withCount('calls')->withMax('calls', 'created_at');
 			 
              $search = $request->input('search.value') ?? $request->input('search');
 

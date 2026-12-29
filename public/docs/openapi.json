@@ -5360,9 +5360,9 @@
         "tags": [
           "Users"
         ],
-        "summary": "List users available for lead assignment",
+        "summary": "List all users",
         "operationId": "getUsers",
-        "description": "Requires the `create.lead` permission.",
+        "description": "Returns all users from the users table. Requires the `create.lead` permission. Results are paginated and may be filtered by search or user_id.",
         "parameters": [
           {
             "name": "page",

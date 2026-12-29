@@ -16,7 +16,7 @@ class LeadMutationAuthorizationTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_business_executive_can_list_only_their_own_user_for_lead_assignment(): void
+    public function test_business_executive_can_list_all_users_for_lead_assignment(): void
     {
         $executive = $this->userWithPermissions('business-executive', ['create.lead']);
         $other = User::factory()->create(['enable' => 1]);
@@ -24,10 +24,12 @@ class LeadMutationAuthorizationTest extends TestCase
         $this->actingAs($executive, 'api');
 
         $this->getJson('/api/v1/users')->assertOk()
-            ->assertJsonPath('total_count', 1)
-            ->assertJsonPath('data.0.id', $executive->id);
+            ->assertJsonPath('total_count', 2)
+            ->assertJsonFragment(['id' => $executive->id])
+            ->assertJsonFragment(['id' => $other->id]);
         $this->getJson('/api/v1/users?user_id='.$other->id)->assertOk()
-            ->assertJsonPath('data', []);
+            ->assertJsonPath('total_count', 1)
+            ->assertJsonPath('data.0.id', $other->id);
         $this->getJson('/api/v1/users/'.$other->id)->assertForbidden();
     }
 
