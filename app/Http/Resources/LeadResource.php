@@ -23,6 +23,7 @@ class LeadResource extends JsonResource
             'visitDate'   => $this->visit_date,
 			'pageKey'  => $this->getRawOriginal('source_page_name'),
 			'pageName' => $this->page_name,
+			'project_name' => $this->page_name,
 			'meta_app_name' => $this->meta_app_name,
 		   
 		  //added
@@ -59,10 +60,6 @@ class LeadResource extends JsonResource
 				'name' => $this->assignedUser?->name,
 			],
             'project_id' => $this->project_id,
-			'project' => [
-				'id' => $this->project?->id,
-				'name' => $this->project?->name,
-			],
 			'created_by' => [
 				'id' => $this->createdBy?->id,
 				'name' => $this->createdBy?->name,

@@ -291,10 +291,7 @@ class LeadController extends BaseController
 
         $actor = $request->user('api');
         $lead = Lead::findOrFail($validated['lead_id']);
-        if (
-            ! $actor->hasRole('super-admin', 'web') &&
-            (string) $lead->assigned_to !== (string) $actor->id
-        ) {
+        if (! $actor->canViewAllLeads() && (string) $lead->assigned_to !== (string) $actor->id) {
             abort(404);
         }
 
@@ -737,9 +734,6 @@ class LeadController extends BaseController
 			$user = $request->user('api');
 			$leadIds = $validated['lead_ids'];
 			$assignedUserId = $validated['assigned_to'];
-			if (!$user->hasRole('super-admin', 'web') && (string) $assignedUserId !== (string) $user->id) {
-				return response()->json(['status' => false, 'message' => 'You may only assign leads to yourself.'], 403);
-			}
             $assignedUser = User::findOrFail($assignedUserId);
 
 			// Get leads

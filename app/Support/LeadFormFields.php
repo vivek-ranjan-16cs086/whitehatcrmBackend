@@ -8,6 +8,7 @@ class LeadFormFields
         'name' => ['Name', 'text'], 'phone' => ['Mobile', 'tel'], 'email' => ['Email', 'email'],
         'status' => ['Status', 'select'], 'deactivate_reason' => ['Deactivation reason', 'select'], 'type' => ['Lead type', 'select'],
         'source_website' => ['Lead source', 'select'],
+        'source_page_name' => ['Page', 'text'],
         'assigned_to' => ['Assigned To', 'select'], 'project_id' => ['Project Name', 'select'],
         'visit_status' => ['Visit status', 'select'], 'visit_date' => ['Visit date', 'date'],
         'follow_up_date' => ['Follow-up date and time', 'datetime-local'],

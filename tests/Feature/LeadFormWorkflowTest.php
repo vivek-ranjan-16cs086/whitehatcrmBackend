@@ -27,7 +27,7 @@ class LeadFormWorkflowTest extends TestCase
             ->assertOk()->assertJsonPath('data.project_id', $first->id)->json('data.id');
         Lead::whereKey($id)->update(['status' => 'deactive', 'deactivate_reason' => 'Budget']);
         $this->postJson("/api/v1/leads/update-lead-status/$id", ['note' => 'Changed project', 'project_id' => $second->id])
-            ->assertOk()->assertJsonPath('data.project_id', $second->id)->assertJsonPath('data.project.name', 'West');
+            ->assertOk()->assertJsonPath('data.project_id', $second->id)->assertJsonPath('data.project_name', null)->assertJsonMissingPath('data.project');
         $this->assertDatabaseHas('leads', ['id' => $id, 'project_id' => $second->id, 'deactivate_reason' => 'Budget']);
         $this->postJson("/api/v1/leads/update-lead-status/$id", ['note' => 'Removed project', 'project_id' => null])
             ->assertOk()->assertJsonPath('data.project_id', null);

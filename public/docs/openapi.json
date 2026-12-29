@@ -65,7 +65,7 @@
         ],
         "summary": "List all users",
         "operationId": "getAllUsers",
-        "description": "Super Admins can transfer any lead. Other authenticated users can transfer only leads currently assigned to themselves, including team leads transferring their own assigned leads. The destination may be any existing user.",
+        "description": "Super Admins can transfer any lead. Other authenticated users can transfer leads currently assigned to themselves to any existing user.",
         "parameters": [
           {
             "name": "page",
@@ -2509,7 +2509,7 @@
         ],
         "summary": "Assign a lead",
         "operationId": "assignLeadById",
-        "description": "Super Admins can transfer any lead. Other authenticated users can transfer only leads currently assigned to themselves, including team leads transferring their own assigned leads. The destination may be any existing user.",
+        "description": "Super Admins can transfer any lead. Other authenticated users can transfer leads currently assigned to themselves to any existing user.",
         "parameters": [
           {
             "name": "leadId",
@@ -6089,20 +6089,7 @@
             "type": "integer",
             "nullable": true
           },
-          "project": {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "integer",
-                "minimum": 1,
-                "nullable": true
-              },
-              "name": {
-                "type": "string",
-                "nullable": true
-              }
-            }
-          }
+          "project_name": { "type": "string", "nullable": true, "description": "Lead page name exposed as the project name for lead-list consumers." }
         }
       },
       "LeadResource": {
@@ -6120,6 +6107,7 @@
           "visitDate": { "type": "string", "format": "date", "nullable": true },
           "pageKey": { "type": "string", "nullable": true },
           "pageName": { "type": "string", "nullable": true },
+          "project_name": { "type": "string", "nullable": true, "description": "Lead page name exposed as the project name for lead-list consumers." },
           "meta_app_name": { "type": "string", "nullable": true },
           "notes": {
             "type": "array",
@@ -6147,13 +6135,6 @@
             }
           },
           "project_id": { "type": "integer", "nullable": true },
-          "project": {
-            "type": "object",
-            "properties": {
-              "id": { "type": "integer", "nullable": true },
-              "name": { "type": "string", "nullable": true }
-            }
-          },
           "created_by": {
             "type": "object",
             "properties": {

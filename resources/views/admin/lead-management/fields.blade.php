@@ -2,7 +2,7 @@
     $editing = $editing ?? false;
     $prefix = $editing ? 'edit_' : 'add_';
     $fields = \App\Support\LeadFormFields::FIELDS;
-    $lockedFields = ['name', 'phone', 'email', 'message'];
+    $lockedFields = ['name', 'phone', 'email', 'message', 'source_page_name'];
 @endphp
 <div class="row g-3">
     @if($editing)
