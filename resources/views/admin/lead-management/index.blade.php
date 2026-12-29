@@ -90,9 +90,9 @@
                                 </select>
                             </th>
 			<th class="lead-filter-heading"><span>Project Name</span>
-                                <select class="form-select form-select-sm lead-column-filter" data-lead-column-filter="project_id" aria-label="Filter Project Name">
+                                <select class="form-select form-select-sm lead-column-filter" data-lead-column-filter="source_page_name" aria-label="Filter Project Name">
                                     <option value="">All</option>
-                                    @foreach($headerFilters['project_id'] as $option)
+                                    @foreach($headerFilters['source_page_name'] as $option)
                                         <option value="{{ $option['value'] }}">{{ $option['label'] }}</option>
                                     @endforeach
                                 </select>
@@ -712,7 +712,19 @@ d.open_lead_id = pendingLeadId;
 					render: (data, type, row) => type === 'export' && !row.edit_data?.source_website ? '' : data
 				},
 
-				{ data: 'project', render: renderLeadField('project_id') },
+				{
+					data: 'source_page_name',
+					className: 'lead-page-cell',
+					render: function (data, type, row) {
+						const pageName = data || '';
+						if (type !== 'display') return pageName;
+						if (!pageName.trim()) return '<span class="lead-page-empty">-</span>';
+						const safePageName = $('<div>').text(pageName).html();
+						return '<span class="lead-page-badge" title="' + safePageName + '">' +
+							'<i class="bi bi-file-earmark-text" aria-hidden="true"></i>' +
+							'<span>' + safePageName + '</span></span>';
+					}
+				},
 
 				{ data: 'meta_app_name' },
 

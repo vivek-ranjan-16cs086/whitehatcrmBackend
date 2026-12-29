@@ -53,7 +53,7 @@ class LeadHeaderFilterTest extends TestCase
         $this->assertSame([['value' => '2026-11-20', 'label' => '20 Nov 2026']], $options['visit_date']);
         $this->actingAs($admin)->get(route('lead-management.index'))->assertOk()
             ->assertSee('Project Name')
-            ->assertSee('data-lead-column-filter="project_id"', false)
+            ->assertSee('data-lead-column-filter="source_page_name"', false)
             ->assertDontSee('>Page Name<', false)
             ->assertSee('data-lead-column-filter="source_website"', false)
             ->assertSee('data-lead-column-filter="deactivate_reason"', false);
