@@ -3242,6 +3242,7 @@
         ],
         "summary": "Get projects",
         "operationId": "getProjects",
+        "description": "Returns the project records the user can see in data, and the project names found on the leads the user can see in lead_projects.",
         "responses": {
           "200": {
             "description": "Successful response",
@@ -3255,6 +3256,20 @@
                     "data": {
                       "type": "array",
                       "items": { "$ref": "#/components/schemas/Project" }
+                    },
+                    "lead_projects": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": ["name", "page_key", "project_id", "leads_count"],
+                        "properties": {
+                          "name": { "type": "string", "description": "Display form of the name." },
+                          "page_key": { "type": "string", "description": "Stored value; send as page_name to filter leads." },
+                          "project_id": { "type": "integer", "nullable": true, "description": "Matching project record, if any." },
+                          "leads_count": { "type": "integer" }
+                        }
+                      },
+                      "example": [{ "name": "Anantara World", "page_key": "anantara-world", "project_id": null, "leads_count": 3 }]
                     }
                   }
                 }
@@ -6124,7 +6139,7 @@
             "description": "Display form of the lead's project name. Null when the lead has none.",
             "required": ["id", "name"],
             "properties": {
-              "id": { "type": "integer", "nullable": true, "description": "Always null; leads are no longer linked to project records." },
+              "id": { "type": "integer", "nullable": true, "description": "Id of the visible project record with a matching name (case, spaces and hyphens ignored), otherwise null." },
               "name": { "type": "string" }
             },
             "example": { "id": null, "name": "Anantara World" }

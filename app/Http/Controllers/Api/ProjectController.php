@@ -46,6 +46,7 @@ class ProjectController extends BaseController
             'status' => true,
             'data' => $this->visibleProjects()->latest()->get()
                 ->map(fn (Project $project) => $this->projectData($project)),
+            'lead_projects' => app(\App\Services\LeadProjects::class)->forUser(auth('api')->user()),
         ]);
     }
 
