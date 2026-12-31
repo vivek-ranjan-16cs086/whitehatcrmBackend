@@ -36,6 +36,16 @@ class ProjectLeadNamesTest extends TestCase
         $this->assertSame(['id' => $project->id, 'name' => 'Anantara World'], $leads['One']['project']);
         $this->assertNull($leads['Three']['project']['id']);
 
+        $this->getJson('/api/v1/projects?search=forest', $headers)->assertOk()
+            ->assertJsonCount(0, 'data')->assertJsonPath('lead_projects.0.name', 'Forest Walk')->assertJsonCount(1, 'lead_projects');
+        $this->getJson('/api/v1/projects?search=1234567890', $headers)->assertOk()->assertJsonCount(1, 'data');
+        $this->getJson('/api/v1/projects?sort_by=leads_count&sort_order=asc', $headers)->assertOk()
+            ->assertJsonPath('lead_projects.0.name', 'Forest Walk')->assertJsonPath('lead_projects.1.name', 'Anantara World');
+        Project::create(['name' => 'Zed Heights', 'email' => 'z@example.test', 'phone' => '1234567891']);
+        $this->getJson('/api/v1/projects?sort_by=name&sort_order=desc', $headers)->assertOk()
+            ->assertJsonPath('data.0.name', 'Zed Heights')->assertJsonPath('lead_projects.0.name', 'Forest Walk');
+        $this->getJson('/api/v1/projects?sort_by=email', $headers)->assertUnprocessable();
+
         $this->actingAs($admin, 'web')->get(route('admin.projects.index'))->assertOk()
             ->assertSee('Lead project names (2)')
             ->assertSee('data-name="Forest Walk"', false)

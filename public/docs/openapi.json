@@ -3246,7 +3246,13 @@
         "summary": "Get projects",
         "operationId": "getProjects",
         "description": "Returns the project records the user can see in data, and the project names found on the leads the user can see in lead_projects.",
+        "parameters": [
+          { "name": "search", "in": "query", "description": "Case-insensitive text match applied to both lists. Records match on name, plus email, phone and address for super admins. Lead names match on name or page_key.", "schema": { "type": "string", "maxLength": 255, "nullable": true }, "example": "apex" },
+          { "name": "sort_by", "in": "query", "description": "name sorts both lists. created_at sorts data only. leads_count sorts lead_projects only. By default data is newest first and lead_projects is alphabetical.", "schema": { "type": "string", "enum": ["name", "created_at", "leads_count"] } },
+          { "name": "sort_order", "in": "query", "description": "Used with sort_by. Defaults to asc for name and desc otherwise.", "schema": { "type": "string", "enum": ["asc", "desc"] } }
+        ],
         "responses": {
+          "422": { "$ref": "#/components/responses/Http422" },
           "200": {
             "description": "Successful response",
             "content": {

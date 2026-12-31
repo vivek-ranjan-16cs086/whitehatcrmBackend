@@ -40,13 +40,47 @@ class ProjectController extends BaseController
         return $this->documents->download($this->visibleProjects()->findOrFail($id), $document);
     }
 
-    public function getProjects()
+    public function getProjects(Request $request)
     {
+        $filters = $request->validate([
+            'search' => 'nullable|string|max:255',
+            'sort_by' => 'nullable|in:name,created_at,leads_count',
+            'sort_order' => 'nullable|in:asc,desc',
+        ]);
+        $user = auth('api')->user();
+        $search = trim((string) ($filters['search'] ?? ''));
+        $sortBy = $filters['sort_by'] ?? null;
+        $sortOrder = $filters['sort_order'] ?? ($sortBy === 'name' ? 'asc' : 'desc');
+
+        $query = $this->visibleProjects();
+        if ($search !== '') {
+            // Others never receive contact details, so they cannot search them either.
+            $columns = $user->hasRole('super-admin', 'web') ? ['name', 'email', 'phone', 'address'] : ['name'];
+            $query->where(function (Builder $matches) use ($columns, $search) {
+                foreach ($columns as $column) {
+                    $matches->orWhere($column, 'like', '%'.$search.'%');
+                }
+            });
+        }
+        // Project records have no lead count, so they keep the newest-first order for that sort.
+        $sortBy === 'name' || $sortBy === 'created_at'
+            ? $query->orderBy($sortBy, $sortOrder)->orderBy('id', $sortOrder)
+            : $query->latest();
+
+        $leadProjects = collect(app(\App\Services\LeadProjects::class)->forUser($user));
+        if ($search !== '') {
+            $leadProjects = $leadProjects->filter(fn (array $row) => mb_stripos($row['name'], $search) !== false
+                || mb_stripos($row['page_key'], $search) !== false);
+        }
+        // Lead names have no creation date, so they stay alphabetical for that sort.
+        if ($sortBy === 'name' || $sortBy === 'leads_count') {
+            $leadProjects = $leadProjects->sortBy($sortBy, SORT_NATURAL | SORT_FLAG_CASE, $sortOrder === 'desc');
+        }
+
         return response()->json([
             'status' => true,
-            'data' => $this->visibleProjects()->latest()->get()
-                ->map(fn (Project $project) => $this->projectData($project)),
-            'lead_projects' => app(\App\Services\LeadProjects::class)->forUser(auth('api')->user()),
+            'data' => $query->get()->map(fn (Project $project) => $this->projectData($project)),
+            'lead_projects' => $leadProjects->values(),
         ]);
     }
 
