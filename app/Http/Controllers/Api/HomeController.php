@@ -23,7 +23,6 @@ class HomeController extends BaseController
             ->when(! $team, fn ($query) => $query->where('assigned_to', $user->id))
             ->with([
                 'assignedUser',
-                'project',
                 'createdBy',
                 'updatedBy',
                 'subResponse.response',
@@ -40,7 +39,6 @@ class HomeController extends BaseController
             ->where('status', 'active')
             ->with([
                 'assignedUser',
-                'project',
                 'createdBy',
                 'updatedBy',
                 'subResponse.response',

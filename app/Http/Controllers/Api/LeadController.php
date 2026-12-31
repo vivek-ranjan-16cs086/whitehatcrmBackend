@@ -809,7 +809,6 @@ class LeadController extends BaseController
 
 				$leadQuery = Lead::whereBetween('visit_date', [$start, $end])
 					->where('assigned_to', $target->user_id)
-                    ->where('project_id', $target->project_id)
 					->whereNotNull('visit_date');
 
 				$completed = (clone $leadQuery)
@@ -910,8 +909,7 @@ class LeadController extends BaseController
 				$end   = Carbon::parse($target->end_day)->endOfDay();
 
 				$leadQuery = Lead::whereBetween('created_at', [$start, $end])
-					->where('assigned_to', $target->user_id)
-                    ->where('project_id', $target->project_id);
+					->where('assigned_to', $target->user_id);
 
 				$done = (clone $leadQuery)
 					->where('status', 'booked')

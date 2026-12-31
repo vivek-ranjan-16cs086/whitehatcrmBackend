@@ -5801,7 +5801,7 @@
         ],
         "summary": "Weekly booking target",
         "operationId": "weeklyBookingTarget",
-        "description": "Requires the `view.lead` permission.",
+        "description": "Requires the `view.lead` permission. Progress counts all of the target user's leads in the date range; it is not limited to the target's project.",
         "responses": {
           "200": {
             "description": "Successful response",
@@ -5840,7 +5840,7 @@
         ],
         "summary": "Weekly visit target",
         "operationId": "weeklyVisitTarget",
-        "description": "Requires the `view.lead` permission.",
+        "description": "Requires the `view.lead` permission. Progress counts all of the target user's leads in the date range; it is not limited to the target's project.",
         "responses": {
           "200": {
             "description": "Successful response",

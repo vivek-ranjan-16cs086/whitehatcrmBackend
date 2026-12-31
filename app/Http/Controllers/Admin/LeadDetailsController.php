@@ -39,7 +39,7 @@ class LeadDetailsController extends Controller
         if ($request->filled('section')) {
             return response()->json($this->section($request, $lead, $request->string('section')->toString(), $admin));
         }
-        $lead->load(['assignedUser:id,name', 'project:id,name', 'subResponse.response', 'createdBy:id,name', 'updatedBy:id,name']);
+        $lead->load(['assignedUser:id,name', 'subResponse.response', 'createdBy:id,name', 'updatedBy:id,name']);
         $labels = ['id' => 'Lead ID', 'assigned_to' => 'Current owner', 'project_name' => 'Project Name',
             'sub_response_id' => 'Current response', 'created_at' => 'Arrived at', 'updated_at' => 'Last updated',
             'created_by' => 'Created by', 'updated_by' => 'Updated by', 'source_website' => 'Source',
