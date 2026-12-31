@@ -17,9 +17,10 @@ class LeadImportUpdateOnlyTest extends TestCase
     {
         $admin = User::factory()->create();
         $admin->assignRole(Role::create(['name' => 'super-admin', 'guard_name' => 'web']));
-        $named = Lead::create(['name' => 'Ravi Singh', 'phone' => '7309212131', 'project_name' => 'Kept']);
-        $blank = Lead::create(['name' => 'Utkarsh', 'phone' => '+918650273693']);
-        $newer = Lead::create(['name' => 'Ravi Singh', 'phone' => '+917309212131']);
+        $named = Lead::create(['name' => 'Ravi Singh', 'email' => 'b@example.com', 'project_name' => 'Kept']);
+        $blank = Lead::create(['name' => 'Utkarsh', 'email' => 'A@Example.com', 'phone' => '1111111111']);
+        $newer = Lead::create(['name' => 'Ravi Singh', 'email' => 'b@example.com']);
+        $otherEmail = Lead::create(['name' => 'Utkarsh', 'email' => 'other@example.com', 'phone' => '8650273693']);
 
         $file = UploadedFile::fake()->createWithContent('queries.csv', "No.,Name,Email,Mobile,Source page,Received\n"
             ."1,Utkarsh,a@example.com,8650273693,Smartworld Suites,2026-12-31\n"
@@ -27,13 +28,14 @@ class LeadImportUpdateOnlyTest extends TestCase
             ."3,Unknown Buyer,c@example.com,9999922216,ivory-county,2026-12-29\n"
             ."4,David Brown,d@example.com,919876549619,,2026-12-31\n");
 
-        $this->actingAs($admin)->postJson(route('lead-managment.import'), ['file' => $file, 'update_only' => '1'])
+        $this->actingAs($admin)->postJson(route('lead-managment.import'), ['file' => $file])
             ->assertOk()
             ->assertJson(['added' => 0, 'updated' => 2, 'skipped_duplicates' => 0, 'error_count' => 0]);
 
         $this->assertSame('Smartworld Suites', $blank->fresh()->project_name);
         $this->assertSame('Kept', $named->fresh()->project_name);
         $this->assertSame('anantara-world', $newer->fresh()->project_name);
-        $this->assertDatabaseCount('leads', 3);
+        $this->assertNull($otherEmail->fresh()->project_name);
+        $this->assertDatabaseCount('leads', 4);
     }
 }

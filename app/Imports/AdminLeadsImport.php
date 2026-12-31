@@ -49,7 +49,7 @@ class AdminLeadsImport extends DefaultValueBinder implements ToCollection, WithC
         private readonly string $sourceWebsite,
         private readonly bool $excelDates = false,
         private readonly array $assignees = [],
-        private readonly bool $updateOnly = false,
+        public bool $updateOnly = false,
     ) {}
 
     public function sheets(): array
@@ -76,6 +76,9 @@ class AdminLeadsImport extends DefaultValueBinder implements ToCollection, WithC
         }
         $assigneeIds = array_flip($this->assignees);
         $headings = array_flip(self::HEADINGS);
+
+        // A website query download must never create leads, whether or not the box was ticked.
+        $this->updateOnly = $this->updateOnly || array_key_exists('source_page', $rows->first()?->toArray() ?? []);
 
         foreach ($rows as $index => $row) {
             $values = $row->toArray();
@@ -104,19 +107,18 @@ class AdminLeadsImport extends DefaultValueBinder implements ToCollection, WithC
                 continue;
             }
 
-            $phone = trim((string) ($data['phone'] ?? ''));
-            if ($this->updateOnly && ($phone === '' || in_array(trim((string) ($data['project_name'] ?? '')), ['', '-'], true))) {
+            if ($this->updateOnly) {
+                $this->fillProjectName($data);
+
                 continue;
             }
 
+            $phone = trim((string) ($data['phone'] ?? ''));
             if ($phone !== '') {
                 $duplicateQuery = Lead::matchingImportedPhone($phone);
                 $name = trim((string) ($data['name'] ?? ''));
                 if ($name !== '') {
                     $duplicateQuery->whereRaw('LOWER(TRIM(name)) = ?', [mb_strtolower($name)]);
-                }
-                if ($this->updateOnly) {
-                    $duplicateQuery->where(fn ($blank) => $blank->whereNull('project_name')->orWhere('project_name', ''));
                 }
                 $duplicate = $duplicateQuery->orderBy('id')->first();
                 if ($duplicate) {
@@ -131,10 +133,6 @@ class AdminLeadsImport extends DefaultValueBinder implements ToCollection, WithC
 
                     continue;
                 }
-            }
-
-            if ($this->updateOnly) {
-                continue;
             }
 
             foreach ($enumValues as $field => $acceptedValues) {
@@ -187,6 +185,29 @@ class AdminLeadsImport extends DefaultValueBinder implements ToCollection, WithC
             $lead->deactivate_reason = $leadData['deactivate_reason'] ?? null;
             $lead->save();
             $this->addedCount++;
+        }
+    }
+
+    /** Matches on name and email together; only blank project names are written. */
+    private function fillProjectName(array $data): void
+    {
+        $name = mb_strtolower(trim((string) ($data['name'] ?? '')));
+        $email = mb_strtolower(trim((string) ($data['email'] ?? '')));
+        $projectName = mb_substr(trim((string) ($data['project_name'] ?? '')), 0, 255);
+        if ($name === '' || $email === '' || in_array($projectName, ['', '-'], true)) {
+            return;
+        }
+
+        $leads = Lead::query()
+            ->whereRaw('LOWER(TRIM(name)) = ?', [$name])
+            ->whereRaw('LOWER(TRIM(email)) = ?', [$email])
+            ->where(fn ($blank) => $blank->whereNull('project_name')->orWhere('project_name', ''))
+            ->get();
+
+        foreach ($leads as $lead) {
+            $lead->project_name = $projectName;
+            $lead->save();
+            $this->updatedCount++;
         }
     }
 }

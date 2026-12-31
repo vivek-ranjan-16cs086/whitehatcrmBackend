@@ -1106,7 +1106,7 @@ $lead->type = !empty($validated['type']) ? $validated['type'] : 'cold';
 
 			return response()->json([
 				'status' => true,
-				'message' => $request->boolean('update_only')
+				'message' => $import->updateOnly
 					? "Project name filled on {$import->updatedCount} existing lead(s)."
 					: 'File processed successfully.',
 				'added' => $import->addedCount,
