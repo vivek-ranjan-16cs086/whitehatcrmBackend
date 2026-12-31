@@ -2287,6 +2287,13 @@
                     "nullable": true,
                     "maxLength": 255
                   },
+                  "source_page_name": {
+                    "type": "string",
+                    "nullable": true,
+                    "maxLength": 255,
+                    "deprecated": true,
+                    "description": "Legacy alias of project_name, used only when project_name is absent or empty."
+                  },
                   "meta_app_name": {
                     "type": "string",
                     "nullable": true,

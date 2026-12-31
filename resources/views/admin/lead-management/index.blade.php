@@ -714,7 +714,6 @@ d.open_lead_id = pendingLeadId;
 
 				{
 					data: 'project_name',
-                    title: 'Project Name',
 					className: 'lead-page-cell',
 					render: function (data, type, row) {
 						const pageName = data || '';

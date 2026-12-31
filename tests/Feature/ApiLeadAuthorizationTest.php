@@ -217,21 +217,21 @@ class ApiLeadAuthorizationTest extends TestCase
 
         $this->postJson('/api/v1/leads/store', $payload, ['x-api-key' => 'test-api-key'])
             ->assertOk()
-            ->assertJsonPath('data.source_page_name', 'Forest Walk Diwali 2026');
+            ->assertJsonPath('data.project_name', 'Forest Walk Diwali 2026');
 
         $payload['source_page_name'] = 'Old form name';
         $payload['message'] = 'Facebook Lead Ads | Form: Forest Walk Diwali 2026 Updated | Purchase timeline: Immediate';
 
         $this->postJson('/api/v1/leads/store', $payload, ['x-api-key' => 'test-api-key'])
             ->assertOk()
-            ->assertJsonPath('data.source_page_name', 'Forest Walk Diwali 2026 Updated')
+            ->assertJsonPath('data.project_name', 'Forest Walk Diwali 2026 Updated')
             ->assertJsonPath('data.message', $payload['message']);
 
         $this->assertDatabaseCount('leads', 1);
         $this->assertDatabaseHas('leads', [
             'external_id' => '1893247868694559',
             'source_website' => 'facebook.com',
-            'source_page_name' => 'Forest Walk Diwali 2026 Updated',
+            'project_name' => 'Forest Walk Diwali 2026 Updated',
             'message' => $payload['message'],
         ]);
     }
@@ -254,16 +254,31 @@ class ApiLeadAuthorizationTest extends TestCase
 
         $this->postJson('/api/v1/leads/store', $payload, ['x-api-key' => 'test-api-key'])
             ->assertOk()
-            ->assertJsonPath('data.source_page_name', 'TWS Instant Form')
+            ->assertJsonPath('data.project_name', 'TWS Instant Form')
             ->assertJsonPath('data.meta_app_name', 'The Wooden Strings')
             ->assertJsonPath('data.message', $payload['message']);
 
         $this->assertDatabaseHas('leads', [
             'external_id' => '1893247868694560',
             'source_website' => 'facebook.com',
-            'source_page_name' => 'TWS Instant Form',
+            'project_name' => 'TWS Instant Form',
             'meta_app_name' => 'The Wooden Strings',
         ]);
+    }
+
+    public function test_website_lead_keeps_its_page_under_the_current_or_legacy_field(): void
+    {
+        config(['services.erp.key' => 'test-api-key']);
+        $this->mock(NotificationService::class)->shouldReceive('sendToRole');
+
+        foreach (['project_name' => '1111111111', 'source_page_name' => '2222222222'] as $field => $phone) {
+            $this->postJson('/api/v1/leads/store', [
+                'source_website' => 'whitehat.realty', 'name' => 'Website Buyer', 'phone' => $phone,
+                $field => 'Smartworld Suites',
+            ], ['x-api-key' => 'test-api-key'])->assertOk()->assertJsonPath('data.project_name', 'Smartworld Suites');
+
+            $this->assertDatabaseHas('leads', ['phone' => $phone, 'project_name' => 'Smartworld Suites']);
+        }
     }
 
     public function test_duplicate_phone_with_a_different_facebook_lead_id_is_still_rejected(): void

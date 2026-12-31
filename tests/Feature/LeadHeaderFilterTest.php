@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Models\Lead;
-use App\Models\Project;
 use App\Models\User;
 use App\Services\LeadHeaderFilterService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -28,15 +27,12 @@ class LeadHeaderFilterTest extends TestCase
         $admin = $this->admin();
         $owner = User::factory()->create(['name' => 'Actual Owner']);
         $unusedOwner = User::factory()->create(['name' => 'Unused Owner']);
-        $project = Project::create(['name' => 'Actual Project', 'email' => 'project@example.com', 'phone' => '1234567890']);
-        $unused = Project::create(['name' => 'Unused Project', 'email' => 'unused@example.com', 'phone' => '1234567891']);
         foreach (['Buyer One', 'Buyer Two'] as $name) {
-            $lead = Lead::create(['name' => $name, 'assigned_to' => $owner->id, 'source_website' => 'db.example', 'source_page_name' => 'DB Page', 'type' => 'custom-type', 'status' => 'custom-status', 'inventory' => 'Penthouse', 'visit_date' => '2026-11-20', 'visit_status' => 'custom-visit']);
-            $lead->forceFill(['project_id' => $project->id])->save();
+            Lead::create(['name' => $name, 'assigned_to' => $owner->id, 'source_website' => 'db.example', 'project_name' => 'DB Project', 'type' => 'custom-type', 'status' => 'custom-status', 'inventory' => 'Penthouse', 'visit_date' => '2026-11-20', 'visit_status' => 'custom-visit']);
         }
         $options = app(LeadHeaderFilterService::class)->forUser($admin);
         $this->assertSame([['value' => 'db.example', 'label' => 'db.example']], $options['source_website']);
-        $this->assertSame([['value' => 'DB Page', 'label' => 'DB Page']], $options['source_page_name']);
+        $this->assertSame([['value' => 'DB Project', 'label' => 'DB Project']], $options['project_name']);
         $enums = app(\App\Services\LeadEnumOptions::class);
         foreach (['status', 'type', 'visit_status', 'inventory', 'deactivate_reason'] as $field) {
             $choices = array_values(array_filter($options[$field], fn ($option) => $option['value'] !== '__empty__'));
@@ -46,14 +42,12 @@ class LeadHeaderFilterTest extends TestCase
         $this->assertContains((string) $owner->id, $assignedValues);
         $this->assertContains((string) $unusedOwner->id, $assignedValues);
         $this->assertContains((string) $admin->id, $assignedValues);
-        $this->assertSame([
-            ['value' => (string) $project->id, 'label' => 'Actual Project'],
-            ['value' => (string) $unused->id, 'label' => 'Unused Project'],
-        ], $options['project_id']);
         $this->assertSame([['value' => '2026-11-20', 'label' => '20 Nov 2026']], $options['visit_date']);
         $this->actingAs($admin)->get(route('lead-management.index'))->assertOk()
             ->assertSee('Project Name')
-            ->assertSee('data-lead-column-filter="source_page_name"', false)
+            ->assertSee('data-lead-column-filter="project_name"', false)
+            // A DataTables column title would replace the header cell and drop its filter.
+            ->assertDontSee("title: 'Project Name'", false)
             ->assertDontSee('>Page Name<', false)
             ->assertSee('data-lead-column-filter="source_website"', false)
             ->assertSee('data-lead-column-filter="deactivate_reason"', false);
@@ -78,9 +72,9 @@ class LeadHeaderFilterTest extends TestCase
     public function test_header_filters_match_exact_values_combine_and_clear(): void
     {
         $admin = $this->admin();
-        $match = Lead::create(['name' => 'Matching', 'source_website' => 'db.example', 'source_page_name' => 'Page', 'status' => 'active', 'type' => 'cold', 'inventory' => '3 BHK', 'visit_date' => '2026-11-20', 'visit_status' => 'visited', 'assigned_to' => $admin->id]);
-        Lead::create(['name' => 'Similar page', 'source_website' => 'db.example', 'source_page_name' => 'Page Extended', 'status' => 'active']);
-        $this->actingAs($admin)->getJson(route('lead-management.ajax-list', ['header_filters' => ['source_website' => 'db.example', 'source_page_name' => 'Page', 'assigned_to' => (string) $admin->id, 'status' => 'active', 'type' => 'cold', 'inventory' => '3 BHK', 'visit_date' => '2026-11-20', 'visit_status' => 'visited']]))
+        $match = Lead::create(['name' => 'Matching', 'source_website' => 'db.example', 'project_name' => 'Page', 'status' => 'active', 'type' => 'cold', 'inventory' => '3 BHK', 'visit_date' => '2026-11-20', 'visit_status' => 'visited', 'assigned_to' => $admin->id]);
+        Lead::create(['name' => 'Similar page', 'source_website' => 'db.example', 'project_name' => 'Page Extended', 'status' => 'active']);
+        $this->actingAs($admin)->getJson(route('lead-management.ajax-list', ['header_filters' => ['source_website' => 'db.example', 'project_name' => 'Page', 'assigned_to' => (string) $admin->id, 'status' => 'active', 'type' => 'cold', 'inventory' => '3 BHK', 'visit_date' => '2026-11-20', 'visit_status' => 'visited']]))
             ->assertOk()->assertJsonPath('recordsFiltered', 1)->assertJsonPath('data.0.lead_id', $match->id);
         $this->getJson(route('lead-management.ajax-list'))->assertOk()->assertJsonPath('recordsFiltered', 2);
         $this->getJson(route('lead-management.ajax-list', ['header_filters' => ['assigned_to' => '__empty__']]))->assertOk()->assertJsonPath('recordsFiltered', 1);
@@ -94,7 +88,7 @@ class LeadHeaderFilterTest extends TestCase
         $lead = Lead::create([
             'name' => 'Wooden Strings lead',
             'source_website' => 'facebook.com',
-            'source_page_name' => 'TWS Instant Form',
+            'project_name' => 'TWS Instant Form',
             'meta_app_name' => 'The Wooden Strings',
         ]);
 
@@ -105,7 +99,7 @@ class LeadHeaderFilterTest extends TestCase
 
         $this->getJson(route('lead-management.ajax-list'))
             ->assertOk()
-            ->assertJsonPath('data.0.source_page_name', 'TWS Instant Form')
+            ->assertJsonPath('data.0.project_name', 'TWS Instant Form')
             ->assertJsonPath('data.0.meta_app_name', 'The Wooden Strings')
             ->assertJsonPath('data.0.lead_id', $lead->id);
     }
@@ -117,10 +111,10 @@ class LeadHeaderFilterTest extends TestCase
         $role->givePermissionTo(Permission::create(['name' => 'view.lead', 'guard_name' => 'web']));
         $user->assignRole($role);
         Lead::create(['name' => 'Mine', 'source_website' => 'mine.example', 'assigned_to' => $user->id]);
-        Lead::create(['name' => 'Private', 'source_website' => 'secret.example', 'source_page_name' => 'Secret page']);
+        Lead::create(['name' => 'Private', 'source_website' => 'secret.example', 'project_name' => 'Secret page']);
         $options = app(LeadHeaderFilterService::class)->forUser($user);
         $this->assertSame(['mine.example'], array_column($options['source_website'], 'value'));
-        $this->assertNotContains('Secret page', array_column($options['source_page_name'], 'value'));
+        $this->assertNotContains('Secret page', array_column($options['project_name'], 'value'));
         $this->actingAs($user)->getJson(route('lead-management.ajax-list', ['header_filters' => ['source_website' => 'secret.example']]))
             ->assertOk()->assertJsonPath('recordsFiltered', 0);
     }
