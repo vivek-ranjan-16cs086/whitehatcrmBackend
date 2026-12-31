@@ -7,7 +7,6 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use App\Models\Lead;
 use App\Models\LeadResponse;
-use App\Models\Project;
 use App\Models\Target;
 use App\Models\LeadTimelineEvent;
 use App\Models\User;
@@ -37,22 +36,9 @@ class LeadController extends BaseController
 		$this->notificationService = $notificationService;
 	}
 	
-    private function projectFilter(Request $request): ?\Illuminate\Database\Eloquent\Builder
-    {
-        $filters = $request->validate([
-            'project_id' => 'nullable|integer|min:1|prohibits:project_ids',
-            'project_ids' => 'sometimes|array|min:1',
-            'project_ids.*' => 'required|integer|min:1|distinct',
-        ]);
-        $ids = $filters['project_ids'] ?? (array) ($filters['project_id'] ?? null);
-
-        return $ids ? Project::visibleToApiUser($request->user('api'))->whereKey($ids)->select('projects.id') : null;
-    }
-
 	//get leads 
     public function getLeads(Request $request): JsonResponse
 	{
-        $projects = $this->projectFilter($request);
 		$this->acceptLegacyLeadSource($request);
 		$request->validate([
 			'source_website' => 'nullable|string|max:255',
@@ -70,8 +56,7 @@ class LeadController extends BaseController
 			$status = $request->get('status'); // new, active, etc
 			$startDate = $request->get('start_date');   
             $endDate = $request->get('end_date'); 
-			$query = $this->leadService->getLeads($request)->with('project')
-                ->when($projects, fn ($query) => $query->whereIn('leads.project_id', $projects));
+			$query = $this->leadService->getLeads($request);
 			if ($request->input('attention') === 'overdue') {
 				$query->forFollowUpMonitor('overdue', now());
 			}
@@ -112,7 +97,7 @@ class LeadController extends BaseController
 			
 			if ( isset($request->page_name)) {
 				// dd($request->page_name);
-				$query = $query->where('source_page_name', $request->page_name);
+				$query = $query->where('project_name', $request->page_name);
 			} 
 		
 
@@ -166,7 +151,7 @@ class LeadController extends BaseController
 				'phone' => 'nullable|string',
 				'email' => 'nullable|email',
 				'external_id' => 'nullable|integer',
-				'source_page_name' => 'nullable|string|max:255',
+				'project_name' => 'nullable|string|max:255',
 				'meta_app_name' => 'nullable|string|max:255',
 				'message' => 'nullable|string',
 			]);
@@ -222,10 +207,10 @@ class LeadController extends BaseController
 			$lead->external_id = $data['external_id'] ?? $lead->external_id;
 			$lead->source_website = $data['source_website'];
 			$message = $data['message'] ?? $lead->message;
-			$lead->source_page_name = Lead::resolveSourcePageName(
+			$lead->project_name = Lead::resolveSourcePageName(
 				$message,
 				$data['source_website'],
-				$data['source_page_name'] ?? $lead->source_page_name
+				$data['project_name'] ?? $lead->project_name
 			);
 			$lead->meta_app_name = $data['meta_app_name'] ?? $lead->meta_app_name;
 			$lead->name = $data['name'] ?? $lead->name;
@@ -366,7 +351,6 @@ class LeadController extends BaseController
 						'type'   => ['sometimes', 'string', app(LeadEnumOptions::class)->rule('type')],
 
 						'note'   => 'required|nullable|string',
-						'project_id' => ['sometimes', 'nullable', $user->leadProjectRule()],
 
 						'deactivate_reason' => ['sometimes', 'nullable', 'string', app(LeadEnumOptions::class)->rule('deactivate_reason')],
 
@@ -412,9 +396,6 @@ class LeadController extends BaseController
 						$lead->follow_up_date = $request->input('follow_up_date');
 					}
 
-					if ($request->has('project_id')) {
-						$lead->project_id = $request->project_id;
-					}
 
 					if ($request->has('status') && $request->status === 'deactive') {
 						$lead->deactivate_reason = $request->deactivate_reason;
@@ -464,9 +445,6 @@ class LeadController extends BaseController
 						$changes[] = "Lead type changed from {$lead->getOriginal('type')} to {$lead->type}";
 					}
 
-					if ($lead->isDirty('project_id')) {
-						$changes[] = 'Project changed to '.($lead->project?->name ?? 'N/A');
-					}
 
 					$followUpChanged = $lead->isDirty('follow_up_date');
 					if ($followUpChanged) {
@@ -546,12 +524,6 @@ class LeadController extends BaseController
 
 		$data['lead_source'] = $data['source_website'];
         $user = auth('api')->user();
-        $data['project_id'] = [
-            'description' => 'Project',
-            'options' => $user ? Project::visibleToApiUser($user)->orderBy('name')->get(['id', 'name'])
-                ->map(fn ($project) => ['value' => $project->id, 'label' => $project->name]) : [],
-        ];
-
 		return response()->json(['success' => true, 'data' => $data]);
 	}
 
@@ -675,8 +647,6 @@ class LeadController extends BaseController
 				? 'sometimes|nullable|integer|exists:users,id'
 				: 'exclude',
 			'follow_up_date' => 'nullable|date',
-            'project_id' => ['nullable', $user->leadProjectRule()],
-
 			'visit_status' => ['nullable', 'string', app(LeadEnumOptions::class)->rule('visit_status')],
 			'visit_date' => 'nullable|date',
 
@@ -1146,7 +1116,6 @@ class LeadController extends BaseController
     //followup leads
     public function getFollowUp(Request $request, LeadEnumOptions $options): JsonResponse
 	{
-        $projects = $this->projectFilter($request);
 		$filters = $request->validate([
 			'status' => ['nullable', 'string', \Illuminate\Validation\Rule::in(Lead::FOLLOW_UP_STATUSES)],
 			'assigned_to' => ['nullable', 'integer', 'min:1'],
@@ -1167,7 +1136,6 @@ class LeadController extends BaseController
 				: $user->id;
 
 			$query = Lead::with('assignedUser:id,name')
-                ->when($projects, fn ($query) => $query->whereIn('leads.project_id', $projects))
 				->when($assignee !== null, fn ($query) => $query->where('assigned_to', $assignee));
 
 			if ($request->input('attention') === 'overdue') {
@@ -1216,7 +1184,6 @@ class LeadController extends BaseController
 	
 	public function getDueFollowUpLeads(Request $request): JsonResponse
 	{
-        $projects = $this->projectFilter($request);
 		$input = $request->validate([
 			'attention' => 'sometimes|required|in:overdue,upcoming|prohibits:notification_id,window_hours',
 			'window_hours' => 'sometimes|in:12',
@@ -1244,9 +1211,8 @@ class LeadController extends BaseController
 		}
 
 		$leads = $query->when(!$overdue || !$team, fn ($query) => $query->where('assigned_to', $userId))
-            ->when($projects, fn ($query) => $query->whereIn('leads.project_id', $projects))
 			->with([
-				'assignedUser', 'project', 'createdBy', 'updatedBy', 'subResponse.response',
+				'assignedUser', 'createdBy', 'updatedBy', 'subResponse.response',
                 'leadResponses' => fn ($responses) => $responses->visibleTo($request->user())->with('user')->latest()->take(2),
 			])
 			->orderBy('follow_up_date')

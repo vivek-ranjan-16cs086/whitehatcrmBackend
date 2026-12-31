@@ -151,7 +151,7 @@ class Lead extends Model
         */
 
         'source_page_id',
-        'source_page_name',
+        'project_name',
         'meta_app_name',
 
         /*
@@ -207,7 +207,6 @@ class Lead extends Model
         */
 
         'source_submitted_at',
-        'project_id',
     ];
 
 
@@ -282,10 +281,6 @@ class Lead extends Model
     }
 
 
-    public function project()
-    {
-        return $this->belongsTo(Project::class);
-    }
 
 
     public function createdBy()
@@ -316,12 +311,12 @@ class Lead extends Model
 	
 	public function getPageKeyAttribute(): ?string
 	{
-		return $this->attributes['source_page_name'] ?? null;
+		return $this->attributes['project_name'] ?? null;
 	}
 
 	public function getPageNameAttribute(): ?string
 	{
-		$pageKey = trim($this->attributes['source_page_name'] ?? '');
+		$pageKey = trim($this->attributes['project_name'] ?? '');
 
 		if ($pageKey === '') {
 			return null;

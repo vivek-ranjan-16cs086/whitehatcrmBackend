@@ -90,9 +90,9 @@
                                 </select>
                             </th>
 			<th class="lead-filter-heading"><span>Project Name</span>
-                                <select class="form-select form-select-sm lead-column-filter" data-lead-column-filter="source_page_name" aria-label="Filter Project Name">
+                                <select class="form-select form-select-sm lead-column-filter" data-lead-column-filter="project_name" aria-label="Filter Project Name">
                                     <option value="">All</option>
-                                    @foreach($headerFilters['source_page_name'] as $option)
+                                    @foreach($headerFilters['project_name'] as $option)
                                         <option value="{{ $option['value'] }}">{{ $option['label'] }}</option>
                                     @endforeach
                                 </select>
@@ -200,7 +200,7 @@
 								<label for="import_file" class="form-label">Excel or CSV file <span class="text-danger">*</span></label>
 								<input type="file" id="import_file" name="file" class="form-control" accept=".xlsx,.csv" required>
 								<div class="form-text">
-					Maximum size: 10 MB. Add <code>source_page_name</code> to include the Project Name.
+					Maximum size: 10 MB. Add <code>project_name</code> to include the Project Name.
 									Rows with duplicate phone numbers are skipped. Super admins receive one summary per upload with duplicates.
 								</div>
 							</div>
@@ -435,7 +435,7 @@ const leadViewTitles = {
 const canEditLeadFields = @json(auth()->user()->hasCrmPermission('edit.lead'));
 const inlineLeadOptions = @json($leadOptions);
 const inlineLeadProjects = @json($projects);
-const inlineFieldLabels = {status: 'Status', type: 'Type', inventory: 'Inventory', project_id: 'Project', visit_status: 'Visit status', visit_date: 'Visit date'};
+const inlineFieldLabels = {status: 'Status', type: 'Type', inventory: 'Inventory', project_name: 'Project Name', visit_status: 'Visit status', visit_date: 'Visit date'};
 
 function renderLeadField(field) {
     return function (data, type, row) {
@@ -453,10 +453,10 @@ function renderLeadField(field) {
             return $('<input>', {...attributes, class: 'form-control form-control-sm lead-field-select', type: 'date', value: value.substring(0, 10)})
                 .attr('data-current-value', value.substring(0, 10)).prop('outerHTML');
         }
-        const choices = field === 'project_id'
+        const choices = field === 'project_name'
             ? inlineLeadProjects.map(project => ({value: String(project.id), label: project.name}))
             : inlineLeadOptions[field];
-        const select = $('<select>', attributes).append(new Option(field === 'project_id' ? 'No project' : 'None', ''));
+        const select = $('<select>', attributes).append(new Option(field === 'project_name' ? 'No project' : 'None', ''));
         choices.forEach(option => select.append(new Option(option.label, option.value)));
         if (value && !choices.some(option => option.value === value)) {
             select.append(new Option($('<div>').html(data || value).text(), value));
@@ -713,7 +713,8 @@ d.open_lead_id = pendingLeadId;
 				},
 
 				{
-					data: 'source_page_name',
+					data: 'project_name',
+                    title: 'Project Name',
 					className: 'lead-page-cell',
 					render: function (data, type, row) {
 						const pageName = data || '';
@@ -910,8 +911,8 @@ $(document).on('change', '#leadPageLength', function () {
 		const lead = row?.edit_data || {};
 		const fields = [
 			'name', 'phone', 'email', 'message', 'external_id', 'status', 'type',
-			'source_page_name', 'follow_up_date', 'visit_status', 'visit_date',
-			'project_id', 'sub_response_id', 'deactivate_reason', 'source_website',
+			'project_name', 'follow_up_date', 'visit_status', 'visit_date',
+			'sub_response_id', 'deactivate_reason', 'source_website',
 			'notes', 'inventory', 'budget_min', 'budget_max', 'remarks',
 			'source_page_id', 'source_form_id', 'source_form_name', 'campaign_id',
 			'campaign_name', 'adset_id', 'adset_name', 'ad_id', 'ad_name',
@@ -1103,11 +1104,10 @@ $(document).on('change', '#leadPageLength', function () {
 				follow_up_date: $('#add_followup').val(),
 				type: $('#add_type').val(),
                 message: $('#add_message').val(),
-                source_page_name: $('#add_source_page_name').val(),
                 visit_status: $('#add_visit_status').val(),
                 visit_date: $('#add_visit_date').val(),
                 inventory: $('#add_inventory').val(),
-                project_id: $('#add_project_id').val(),
+                project_name: $('#add_project_name').val(),
                 budget_min: $('#add_budget_min').val(),
                 budget_max: $('#add_budget_max').val(),
                 notes: $('#add_notes').val(),

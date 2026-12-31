@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Imports\AdminLeadsImport;
+use App\Models\Lead;
 use App\Services\LeadEnumOptions;
 use Illuminate\Support\Str;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
@@ -19,7 +20,8 @@ class LeadImportTemplate
     {
         $workbook = new Spreadsheet();
         $leads = $workbook->getActiveSheet()->setTitle('Leads');
-        $leads->fromArray([array_map(Str::headline(...), AdminLeadsImport::HEADINGS)]);
+        $labels = array_map(Str::headline(...), AdminLeadsImport::HEADINGS);
+        $leads->fromArray([$labels]);
         $leads->freezePane('B2');
         $leads->getStyle('1:1')->getFont()->setBold(true);
         $leads->getDefaultColumnDimension()->setWidth(21);
@@ -42,7 +44,10 @@ class LeadImportTemplate
         $choices->setSheetState(Worksheet::SHEETSTATE_HIDDEN);
 
         foreach (AdminLeadsImport::HEADINGS as $index => $field) {
-            if ($field === 'assigned_to') {
+            if ($field === 'project_name') {
+                $values = Lead::query()->whereNotNull($field)->where($field, '!=', '')
+                    ->distinct()->orderBy($field)->pluck($field)->all();
+            } elseif ($field === 'assigned_to') {
                 $values = array_values($assignees);
             } elseif (isset(config('lead-enums')[$field])) {
                 $values = array_column($enums->options($field), 'label');

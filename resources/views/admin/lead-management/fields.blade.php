@@ -2,7 +2,7 @@
     $editing = $editing ?? false;
     $prefix = $editing ? 'edit_' : 'add_';
     $fields = \App\Support\LeadFormFields::FIELDS;
-    $lockedFields = ['name', 'phone', 'email', 'message', 'source_page_name'];
+    $lockedFields = ['name', 'phone', 'email', 'message'];
 @endphp
 <div class="row g-3">
     @if($editing)
@@ -27,11 +27,6 @@
                         <option value="">Select a source</option>
                         @foreach($leadOptions['source_website'] as $option)
                             <option value="{{ $option['value'] }}">{{ $option['label'] }}</option>
-                        @endforeach
-                    @elseif($field === 'project_id')
-                        <option value="">No project</option>
-                        @foreach($projects as $project)
-                            <option value="{{ $project->id }}">{{ $project->name }}</option>
                         @endforeach
                     @elseif($field === 'assigned_to')
                         @if(!empty($isSuperAdmin))

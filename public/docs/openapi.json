@@ -2282,7 +2282,7 @@
                     "type": "integer",
                     "nullable": true
                   },
-                  "source_page_name": {
+                  "project_name": {
                     "type": "string",
                     "nullable": true,
                     "maxLength": 255
@@ -2365,14 +2365,8 @@
                   "type": { "type": "string" },
                   "note": {
                     "type": "string",
-                    "description": "Required for every update, including project changes.",
+                    "description": "Required for every update.",
                     "minLength": 1
-                  },
-                  "project_id": {
-                    "type": "integer",
-                    "nullable": true,
-                    "minimum": 1,
-                    "description": "Send a permitted project ID to change the project, null to clear it, or omit to keep the current project."
                   },
                   "deactivate_reason": {
                     "type": "string",
@@ -6082,10 +6076,6 @@
             "type": "string",
             "nullable": true
           },
-          "project_id": {
-            "type": "integer",
-            "nullable": true
-          },
           "assigned_to": {
             "type": "integer",
             "nullable": true
@@ -6135,7 +6125,6 @@
               "name": { "type": "string", "nullable": true }
             }
           },
-          "project_id": { "type": "integer", "nullable": true },
           "created_by": {
             "type": "object",
             "properties": {

@@ -37,14 +37,13 @@ class LeadController extends Controller
 		'visit_status',
 		'visit_date',
 		'sub_response_id',
-		'project_id',
 		'deactivate_reason',
 		'inventory',
 		'budget_min',
 		'budget_max',
 		'remarks',
 		'source_page_id',
-		'source_page_name',
+		'project_name',
 		'source_form_id',
 		'source_form_name',
 		'campaign_id',
@@ -61,13 +60,13 @@ class LeadController extends Controller
 
     private const FORM_LEAD_FIELDS = [
         'name', 'phone', 'email', 'message', 'status', 'type', 'source_website',
-        'source_page_name', 'assigned_to', 'project_id', 'visit_status', 'visit_date',
+        'project_name', 'assigned_to', 'visit_status', 'visit_date',
         'follow_up_date', 'inventory', 'budget_min', 'budget_max', 'notes', 'deactivate_reason',
     ];
 
     private const READ_ONLY_LEAD_FIELDS = [
         'name', 'phone', 'email', 'message', 'external_id',
-        'source_page_id', 'source_page_name', 'meta_app_name', 'source_form_id', 'source_form_name',
+        'source_page_id', 'project_name', 'meta_app_name', 'source_form_id', 'source_form_name',
         'campaign_id', 'campaign_name', 'adset_id', 'adset_name', 'ad_id', 'ad_name', 'source_submitted_at',
     ];
 
@@ -176,7 +175,7 @@ public function index(Request $request, LeadEnumOptions $enums)
             'email' => 'email',
             'message' => 'message',
             'source_website' => 'source_website',
-            'source_page_name' => 'source_page_name',
+            'project_name' => 'project_name',
             'meta_app_name' => 'meta_app_name',
             'status' => 'status',
             'type' => 'type',
@@ -265,7 +264,7 @@ public function index(Request $request, LeadEnumOptions $enums)
                 "email"          => e($row->email),
                 "message"        => e(\Str::limit($row->message, 50)),
                 "source_website" => e($row->source_website ?? '-'),
-                "source_page_name" => e($row->source_page_name ?? '-'),
+                "project_name" => e($row->project_name ?? '-'),
                 "meta_app_name" => e($row->meta_app_name ?? '-'),
                 "status"         => $statusBadge,
 				"type"          =>  $typeBadge,
@@ -311,14 +310,13 @@ public function index(Request $request, LeadEnumOptions $enums)
 			'email' => 'email',
 			'message' => 'message',
 			'source_website' => 'source_website',
-			'source_page_name' => 'source_page_name',
+			'project_name' => 'project_name',
 			'meta_app_name' => 'meta_app_name',
 			'status' => 'status',
 			'type' => 'type',
 			'assigned_to' => 'assigned_to',
 			'follow_up_date' => 'follow_up_date',
 			'created_at' => 'created_at',
-            'project' => 'project_id',
             'inventory' => 'inventory',
             'visit_date' => 'visit_date',
             'visit_status' => 'visit_status',
@@ -420,7 +418,7 @@ public function index(Request $request, LeadEnumOptions $enums)
                 if ($value === '__empty__') {
                     $query->where(function ($empty) use ($field) {
                         $empty->whereNull('leads.'.$field);
-                        if (!in_array($field, ['assigned_to', 'project_id', 'visit_date'], true)) $empty->orWhere('leads.'.$field, '');
+                        if (!in_array($field, ['assigned_to', 'visit_date'], true)) $empty->orWhere('leads.'.$field, '');
                     });
                 } elseif ($field === 'source_website') {
                     $query->forLeadSource($value);
@@ -428,14 +426,14 @@ public function index(Request $request, LeadEnumOptions $enums)
                     validator(['visit_date' => $value], ['visit_date' => 'date_format:Y-m-d'])->validate();
                     $query->whereDate('leads.visit_date', $value);
                 } else {
-                    if (in_array($field, ['assigned_to', 'project_id'], true)) validator(['id' => $value], ['id' => 'integer|min:1'])->validate();
+                    if ($field === 'assigned_to') validator(['id' => $value], ['id' => 'integer|min:1'])->validate();
                     $query->where('leads.'.$field, $value);
                 }
             }
             $available = array_flip(Schema::getColumnListing('leads'));
             foreach ($request->input('filters', []) as $field => $value) {
                 if ($value === null || $value === '') continue;
-                if (in_array($field, ['assigned_to', 'project_id'], true)) {
+                if ($field === 'assigned_to') {
                     if ($field === 'assigned_to' && $value === 'unassigned') $query->whereNull('leads.assigned_to');
                     else { validator([$field => $value], [$field => 'integer|min:1'])->validate(); $query->where('leads.'.$field, $value); }
                 } elseif (preg_match('/^(follow_up_date|visit_date)_(from|to)$/', $field, $matches) && isset($available[$matches[1]])) {
@@ -450,7 +448,7 @@ public function index(Request $request, LeadEnumOptions $enums)
                     $query->where('leads.'.$field, 'like', '%'.$value.'%');
                 }
             }
-            foreach (['filter_status' => 'status', 'filter_project' => 'project_id'] as $key => $column) {
+            foreach (['filter_status' => 'status'] as $key => $column) {
                 if ($request->filled($key)) $query->where('leads.'.$column, $request->input($key));
             }
             foreach (['filter_inventory' => 'inventory', 'filter_visit' => 'visit_status'] as $key => $column) {
@@ -491,8 +489,6 @@ public function index(Request $request, LeadEnumOptions $enums)
 					$columnSortOrder
 				);
 
-			} elseif ($columnName === 'project') {
-                $query->orderBy(Project::select('name')->whereColumn('projects.id', 'leads.project_id')->limit(1), $columnSortOrder);
             } else {
 
 				$query->orderBy(
@@ -563,7 +559,7 @@ public function index(Request $request, LeadEnumOptions $enums)
 				'email' => e($row->email),
 				'message' => e(\Str::limit($row->message, 50)),
 				'source_website' => e($row->source_website ?? '-'),
-				'source_page_name' => $row->pageName,
+				'project_name' => $row->project_name,
 				'meta_app_name' => e($row->meta_app_name ?? '-'),
                 'project' => e($row->project?->name ?? '-'),
                 'inventory' => e($row->inventory ?: '-'),
@@ -718,13 +714,13 @@ public function index(Request $request, LeadEnumOptions $enums)
     {
         $data = $request->validate([
             'id' => 'required|integer|exists:leads,id',
-            'field' => ['required', Rule::in(['status', 'type', 'inventory', 'project_id', 'visit_status', 'visit_date'])],
+            'field' => ['required', Rule::in(['status', 'type', 'inventory', 'project_name', 'visit_status', 'visit_date'])],
         ]);
         $lead = Lead::findOrFail($data['id']);
         abort_if(!$request->user()->canViewAllLeads() && (string) $lead->assigned_to !== (string) $request->user()->id, 404);
         $field = $data['field'];
         $valueRules = match ($field) {
-            'project_id' => ['present', 'nullable', 'integer', $request->user()->leadProjectRule()],
+            'project_name' => ['present', 'nullable', 'string', 'max:255'],
             'visit_date' => ['present', 'nullable', 'date_format:Y-m-d'],
             default => ['present', 'nullable', 'string', $enums->rule($field)],
         };
@@ -748,8 +744,8 @@ public function index(Request $request, LeadEnumOptions $enums)
             if ($field === 'status') $lockedLead->deactivate_reason = $reason;
             $lockedLead->save();
             $label = \App\Support\LeadFormFields::FIELDS[$field][0];
-            $oldLabel = $field === 'project_id' ? Project::find($oldValue)?->name : $oldValue;
-            $newLabel = $field === 'project_id' ? Project::find($value)?->name : $value;
+            $oldLabel = $oldValue;
+            $newLabel = $value;
             if ($field === 'visit_status') {
                 $oldLabel = $oldValue === null ? null : LeadEnumOptions::label($field, $oldValue);
                 $newLabel = $value === null ? null : LeadEnumOptions::label($field, $value);
@@ -868,14 +864,13 @@ public function index(Request $request, LeadEnumOptions $enums)
 				'visit_status' => 'nullable|string|max:255',
 				'visit_date' => 'nullable|date',
 				'sub_response_id' => 'nullable|integer|exists:sub_responses,id',
-				'project_id' => ['nullable', 'integer', $request->user()->leadProjectRule()],
 				'deactivate_reason' => 'nullable|string|max:255',
 				'inventory' => 'nullable|string|max:255',
 				'budget_min' => 'nullable|numeric|min:0',
 				'budget_max' => 'nullable|numeric|min:0|gte:budget_min',
 				'remarks' => 'nullable|string',
 				'source_page_id' => 'nullable|string|max:255',
-				'source_page_name' => 'nullable|string|max:255',
+				'project_name' => 'nullable|string|max:255',
 				'source_form_id' => 'nullable|string|max:255',
 				'source_form_name' => 'nullable|string|max:255',
 				'campaign_id' => 'nullable|string|max:255',
@@ -978,7 +973,7 @@ public function index(Request $request, LeadEnumOptions $enums)
 				'phone'          => 'required|string|max:20',
 				'email'          => 'nullable|email|max:255',
 				'message'        => 'nullable|string',
-                'source_page_name' => 'nullable|string|max:255',
+                'project_name' => 'nullable|string|max:255',
 				'source_website' => ['required', 'string', $enums->rule('source_website')],
 				'status' => ['nullable', 'string', $enums->rule('status')],
 				'type' => ['nullable', 'string', $enums->rule('type')],
@@ -991,7 +986,6 @@ public function index(Request $request, LeadEnumOptions $enums)
                 'visit_status' => ['nullable', 'string', $enums->rule('visit_status')],
                 'visit_date' => 'nullable|date',
                 'inventory' => ['nullable', 'string', $enums->rule('inventory')],
-                'project_id' => ['nullable', 'integer', $request->user()->leadProjectRule()],
                 'budget_min' => 'nullable|numeric|min:0',
                 'budget_max' => 'nullable|numeric|min:0|gte:budget_min',
 			]);
@@ -1009,7 +1003,7 @@ public function index(Request $request, LeadEnumOptions $enums)
 			$lead->phone = $validated['phone'];
 			$lead->email = $validated['email'] ?? null;
 			$lead->message = $validated['message'] ?? null;
-            $lead->source_page_name = $validated['source_page_name'] ?? null;
+            $lead->project_name = $validated['project_name'] ?? null;
 			$lead->source_website = $validated['source_website'];
 			$lead->status = $validated['status'] ?? 'active';
             $lead->deactivate_reason = $lead->status === 'deactive' ? ($validated['deactivate_reason'] ?? null) : null;
@@ -1022,7 +1016,6 @@ $lead->type = !empty($validated['type']) ? $validated['type'] : 'cold';
 			$lead->follow_up_date = $validated['follow_up_date'] ?? null;
 			$lead->notes = $validated['notes'] ?? null;
 
-            $lead->project_id = $validated['project_id'] ?? null;
             $lead->fill(collect($validated)->only(['visit_status', 'visit_date', 'inventory', 'budget_min', 'budget_max'])->all());
             $lead->save();
 
@@ -1091,11 +1084,12 @@ $lead->type = !empty($validated['type']) ? $validated['type'] : 'cold';
 				try {
 					$notificationService->sendToRole('super-admin', [
 						'title' => 'Duplicate leads skipped during import',
-						'message' => "The {$sourceWebsite} import added {$import->addedCount} and skipped {$skippedDuplicates} duplicate lead rows.",
+						'message' => "The {$sourceWebsite} import added {$import->addedCount}, updated {$import->updatedCount}, and skipped {$skippedDuplicates} duplicate lead rows.",
 						'type' => 'DUPLICATE_LEAD',
 						'data' => [
 							'added' => (string) $import->addedCount,
 							'skipped_duplicates' => (string) $skippedDuplicates,
+							'updated' => (string) $import->updatedCount,
 						],
 					]);
 				} catch (\Throwable $e) {
@@ -1112,6 +1106,7 @@ $lead->type = !empty($validated['type']) ? $validated['type'] : 'cold';
 				'status' => true,
 				'message' => 'File processed successfully.',
 				'added' => $import->addedCount,
+				'updated' => $import->updatedCount,
 				'skipped_duplicates' => $skippedDuplicates,
 				'error_count' => count($errors),
 				'errors' => $errors,

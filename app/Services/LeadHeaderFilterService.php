@@ -3,13 +3,12 @@
 namespace App\Services;
 
 use App\Models\Lead;
-use App\Models\Project;
 use App\Models\User;
 use Carbon\Carbon;
 
 class LeadHeaderFilterService
 {
-    public const FIELDS = ['source_website', 'source_page_name', 'assigned_to', 'status', 'deactivate_reason', 'visit_date', 'visit_status', 'inventory', 'project_id', 'type'];
+    public const FIELDS = ['source_website', 'project_name', 'assigned_to', 'status', 'deactivate_reason', 'visit_date', 'visit_status', 'inventory', 'type'];
 
     public function __construct(private LeadEnumOptions $enums) {}
 
@@ -35,7 +34,6 @@ class LeadHeaderFilterService
                         'label' => $owner->name.($owner->roles->isNotEmpty() ? ' - '.$owner->roles->pluck('name')->join(', ') : ''),
                     ])
                     ->all(),
-                $field === 'project_id' => Project::visibleToApiUser($user)->orderBy('name')->orderBy('id')->get(['id', 'name'])->map(fn ($project) => ['value' => (string) $project->id, 'label' => $project->name])->all(),
                 $field === 'visit_date' => $values->map(fn ($value) => ['value' => Carbon::parse($value)->format('Y-m-d'), 'label' => Carbon::parse($value)->format('d M Y')])->unique('value')->values()->all(),
                 default => $values->map(fn ($value) => [
                     'value' => (string) $value,

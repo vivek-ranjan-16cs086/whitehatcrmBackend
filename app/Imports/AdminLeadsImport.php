@@ -19,6 +19,7 @@ use PhpOffice\PhpSpreadsheet\Shared\Date;
 class AdminLeadsImport extends DefaultValueBinder implements ToCollection, WithCustomValueBinder, WithHeadingRow, WithMultipleSheets
 {
     public int $addedCount = 0;
+    public int $updatedCount = 0;
 
     /** @var array<int, Lead> */
     public array $duplicateLeads = [];
@@ -35,7 +36,7 @@ class AdminLeadsImport extends DefaultValueBinder implements ToCollection, WithC
         'type',
         'follow_up_date',
         'notes',
-        'source_page_name',
+        'project_name',
         'source_website',
         'visit_status',
         'inventory',
@@ -77,6 +78,7 @@ class AdminLeadsImport extends DefaultValueBinder implements ToCollection, WithC
 
         foreach ($rows as $index => $row) {
             $values = $row->toArray();
+            // The user-facing template/export label is Project Name; keep the database field internally.
             // Accept source headings from previous templates and lead exports.
             foreach (['source', 'lead_source'] as $legacyHeading) {
                 if (trim((string) ($values['source_website'] ?? '')) === '') {
@@ -96,9 +98,21 @@ class AdminLeadsImport extends DefaultValueBinder implements ToCollection, WithC
 
             $phone = trim((string) ($data['phone'] ?? ''));
             if ($phone !== '') {
-                $duplicate = Lead::matchingImportedPhone($phone)->orderBy('id')->first();
+                $duplicateQuery = Lead::matchingImportedPhone($phone);
+                $name = trim((string) ($data['name'] ?? ''));
+                if ($name !== '') {
+                    $duplicateQuery->whereRaw('LOWER(TRIM(name)) = ?', [mb_strtolower($name)]);
+                }
+                $duplicate = $duplicateQuery->orderBy('id')->first();
                 if ($duplicate) {
-                    $this->duplicateLeads[$rowNumber] = $duplicate;
+                    $projectName = trim((string) ($data['project_name'] ?? ''));
+                    if (trim((string) $duplicate->project_name) === '' && $projectName !== '') {
+                        $duplicate->project_name = $projectName;
+                        $duplicate->save();
+                        $this->updatedCount++;
+                    } else {
+                        $this->duplicateLeads[$rowNumber] = $duplicate;
+                    }
 
                     continue;
                 }
@@ -132,7 +146,7 @@ class AdminLeadsImport extends DefaultValueBinder implements ToCollection, WithC
                 'source_website' => 'nullable|string|max:255',
                 'follow_up_date' => 'nullable|date',
                 'notes' => 'nullable|string',
-                'source_page_name' => 'nullable|string|max:255',
+                'project_name' => 'nullable|string|max:255',
                 'assigned_to' => ['nullable', 'integer', Rule::in(array_keys($this->assignees))],
             ]);
 
