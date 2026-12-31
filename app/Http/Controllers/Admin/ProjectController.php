@@ -25,7 +25,14 @@ class ProjectController extends Controller
      */
     public function index(LeadEnumOptions $enums)
     {
-        return view('admin.projects.index', ['inventoryOptions' => $enums->options('inventory')]);
+        // One row per project, so "Ace Arte" and "ace-arte" are counted together.
+        $leadProjects = collect(app(\App\Services\LeadProjects::class)->forUser(auth()->user()))
+            ->groupBy(fn (array $row) => \Illuminate\Support\Str::slug($row['name']) ?: $row['name'])
+            ->map(fn ($rows) => [...$rows->first(), 'leads_count' => $rows->sum('leads_count')])
+            ->sortByDesc('leads_count')
+            ->values();
+
+        return view('admin.projects.index', ['inventoryOptions' => $enums->options('inventory'), 'leadProjects' => $leadProjects]);
     }
 
     public function ajaxList(Request $request)

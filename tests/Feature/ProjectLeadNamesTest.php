@@ -36,6 +36,11 @@ class ProjectLeadNamesTest extends TestCase
         $this->assertSame(['id' => $project->id, 'name' => 'Anantara World'], $leads['One']['project']);
         $this->assertNull($leads['Three']['project']['id']);
 
+        $this->actingAs($admin, 'web')->get(route('admin.projects.index'))->assertOk()
+            ->assertSee('Lead project names (2)')
+            ->assertSee('data-name="Forest Walk"', false)
+            ->assertDontSee('data-name="Anantara World"', false);
+
         $this->getJson('/api/v1/lead-options', $headers)->assertOk()
             ->assertJsonPath('data.project_name.options', [
                 ['label' => 'Not set', 'value' => '__empty__'],

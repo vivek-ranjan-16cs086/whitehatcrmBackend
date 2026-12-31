@@ -97,7 +97,6 @@
                                     @endforeach
                                 </select>
                             </th>
-							<th>Meta App</th>
 							<th class="lead-filter-heading"><span>Assigned To</span>
                                 <select class="form-select form-select-sm lead-column-filter" data-lead-column-filter="assigned_to" aria-label="Filter Assigned To">
                                     <option value="">All</option>
@@ -153,6 +152,7 @@
                                     @endforeach
                                 </select>
                             </th>
+							<th>Meta App</th>
 							<th class="lead-message-cell">Message</th>
 							<th>Action</th>
 						</tr>
@@ -726,8 +726,6 @@ d.open_lead_id = pendingLeadId;
 					}
 				},
 
-				{ data: 'meta_app_name' },
-
                 { data: 'assigned_to', render: renderLeadAssignee },
                 { data: 'status', orderable: false, searchable: false, render: renderLeadField('status') },
                 { data: 'follow_up_date' },
@@ -735,6 +733,8 @@ d.open_lead_id = pendingLeadId;
                 { data: 'visit_date', render: renderLeadField('visit_date') },
                 { data: 'type', orderable: false, searchable: false, render: renderLeadField('type') },
                 { data: 'inventory', render: renderLeadField('inventory') },
+				{ data: 'meta_app_name' },
+
 				{ data: 'message', className: 'lead-message-cell' },
 
 				{
