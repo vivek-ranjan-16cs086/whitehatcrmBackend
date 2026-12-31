@@ -12,7 +12,14 @@ return new class extends Migration
             Schema::table('leads', fn (Blueprint $table) => $table->renameColumn('source_page_name', 'project_name'));
         }
         if (Schema::hasColumn('leads', 'project_id')) {
-            Schema::table('leads', fn (Blueprint $table) => $table->dropConstrainedForeignId('project_id'));
+            $foreignKeys = collect(Schema::getForeignKeys('leads'))
+                ->filter(fn (array $foreignKey) => in_array('project_id', $foreignKey['columns'] ?? [], true));
+
+            foreach ($foreignKeys as $foreignKey) {
+                Schema::table('leads', fn (Blueprint $table) => $table->dropForeign($foreignKey['name']));
+            }
+
+            Schema::table('leads', fn (Blueprint $table) => $table->dropColumn('project_id'));
         }
     }
 
