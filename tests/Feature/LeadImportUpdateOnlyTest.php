@@ -38,4 +38,24 @@ class LeadImportUpdateOnlyTest extends TestCase
         $this->assertNull($otherEmail->fresh()->project_name);
         $this->assertDatabaseCount('leads', 4);
     }
+
+    public function test_360propguide_download_takes_the_name_from_project_links(): void
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole(Role::create(['name' => 'super-admin', 'guard_name' => 'web']));
+        $project = Lead::create(['name' => 'Arun', 'email' => 'arun@example.com']);
+        $landing = Lead::create(['name' => 'Manish', 'email' => 'manish@example.com']);
+
+        $file = UploadedFile::fake()->createWithContent('queries.csv', "SI No.,Name,Email,Mobile No.,submittedVia\n"
+            ."1,Arun,arun@example.com,9599741114,https://www.360propguide.com/projects/crc-joyous/?utm=ad\n"
+            ."2,Manish,manish@example.com,9891193457,https://www.360propguide.com/ready-to-move-flats\n"
+            ."3,Nobody,nobody@example.com,9000000000,https://www.360propguide.com/projects/unknown\n");
+
+        $this->actingAs($admin)->postJson(route('lead-managment.import'), ['file' => $file])
+            ->assertOk()->assertJson(['added' => 0, 'updated' => 1]);
+
+        $this->assertSame('crc-joyous', $project->fresh()->project_name);
+        $this->assertNull($landing->fresh()->project_name);
+        $this->assertDatabaseCount('leads', 2);
+    }
 }

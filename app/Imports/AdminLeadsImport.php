@@ -78,7 +78,9 @@ class AdminLeadsImport extends DefaultValueBinder implements ToCollection, WithC
         $headings = array_flip(self::HEADINGS);
 
         // A website query download must never create leads, whether or not the box was ticked.
-        $this->updateOnly = $this->updateOnly || array_key_exists('source_page', $rows->first()?->toArray() ?? []);
+        // whitehat.realty heads its page column "Source page", 360propguide "submittedVia".
+        $this->updateOnly = $this->updateOnly
+            || array_intersect_key($rows->first()?->toArray() ?? [], ['source_page' => 0, 'submittedvia' => 0]) !== [];
 
         foreach ($rows as $index => $row) {
             $values = $row->toArray();
@@ -95,6 +97,11 @@ class AdminLeadsImport extends DefaultValueBinder implements ToCollection, WithC
                 if (trim((string) ($values[$field] ?? '')) === '') {
                     $values[$field] = $values[$heading] ?? null;
                 }
+            }
+            // Only project links name a project: /projects/crc-joyous gives crc-joyous.
+            $path = (string) parse_url(trim((string) ($values['submittedvia'] ?? '')), PHP_URL_PATH);
+            if (trim((string) ($values['project_name'] ?? '')) === '' && preg_match('#^/projects/([^/]+)/?$#i', $path, $link)) {
+                $values['project_name'] = rawurldecode($link[1]);
             }
 
             $data = array_filter(
