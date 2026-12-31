@@ -11,6 +11,7 @@ use App\Http\Controllers\Admin\RoleController;
 use App\Http\Controllers\Admin\ProjectController;
 use App\Http\Controllers\Auth\ResetPasswordController;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Artisan;
 use App\Http\Controllers\Admin\LeadController;
 use App\Http\Controllers\Admin\SettingController;
 
@@ -151,4 +152,16 @@ Route::get('/', function(){
 Route::middleware(['auth', 'no-cache'])->prefix('admin/chat')->group(function () {
     Route::get('/', [\App\Http\Controllers\ChatController::class, 'page'])->name('admin.chat.index');
     require __DIR__.'/chat.php';
+});
+
+
+Route::get('clear', function () {
+    Artisan::call('cache:clear');
+    Artisan::call('route:clear');
+    Artisan::call('config:clear');
+    Artisan::call('view:clear');
+    Artisan::call('clear-compiled');
+    Artisan::call('optimize:clear');
+
+    return "Caches cleared successfully.";
 });
