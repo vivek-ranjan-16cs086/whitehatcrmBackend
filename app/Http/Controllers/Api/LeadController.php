@@ -152,8 +152,10 @@ class LeadController extends BaseController
 				'email' => 'nullable|email',
 				'external_id' => 'nullable|integer',
 				'project_name' => 'nullable|string|max:255',
-				// Older websites still post the page under its previous name.
-				'source_page_name' => 'nullable|string|max:255',
+				// Websites post the page under different names, as a name or a full link.
+				'source_page_name' => 'nullable|string|max:2048',
+				'source_page' => 'nullable|string|max:2048',
+				'submittedVia' => 'nullable|string|max:2048',
 				'meta_app_name' => 'nullable|string|max:255',
 				'message' => 'nullable|string',
 			]);
@@ -212,7 +214,8 @@ class LeadController extends BaseController
 			$lead->project_name = Lead::resolveSourcePageName(
 				$message,
 				$data['source_website'],
-				$data['project_name'] ?? $data['source_page_name'] ?? $lead->project_name
+				Lead::projectNameFromPage($data['project_name'] ?? $data['source_page_name']
+					?? $data['source_page'] ?? $data['submittedVia'] ?? null) ?? $lead->project_name
 			);
 			$lead->meta_app_name = $data['meta_app_name'] ?? $lead->meta_app_name;
 			$lead->name = $data['name'] ?? $lead->name;

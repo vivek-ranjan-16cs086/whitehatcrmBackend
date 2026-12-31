@@ -1057,7 +1057,6 @@ $lead->type = !empty($validated['type']) ? $validated['type'] : 'cold';
 		$validated = $request->validate([
 			'file' => 'required|file|mimes:csv,txt,xlsx|max:10240',
 			'source_website' => ['nullable', 'string', $enums->rule('source_website')],
-			'update_only' => ['nullable', 'boolean'],
 		]);
 
 		try {
@@ -1068,7 +1067,6 @@ $lead->type = !empty($validated['type']) ? $validated['type'] : 'cold';
 				$sourceWebsite,
 				strtolower($file->getClientOriginalExtension()) === 'xlsx',
 				$this->importAssignees($request->user()),
-				$request->boolean('update_only'),
 			);
 			DB::transaction(fn () => Excel::import($import, $file));
 
@@ -1106,9 +1104,7 @@ $lead->type = !empty($validated['type']) ? $validated['type'] : 'cold';
 
 			return response()->json([
 				'status' => true,
-				'message' => $import->updateOnly
-					? "Project name filled on {$import->updatedCount} existing lead(s)."
-					: 'File processed successfully.',
+				'message' => 'File processed successfully.',
 				'added' => $import->addedCount,
 				'updated' => $import->updatedCount,
 				'skipped_duplicates' => $skippedDuplicates,

@@ -281,6 +281,23 @@ class ApiLeadAuthorizationTest extends TestCase
         }
     }
 
+    public function test_website_page_links_fill_the_project_name(): void
+    {
+        config(['services.erp.key' => 'test-api-key']);
+        $this->mock(NotificationService::class)->shouldReceive('sendToRole');
+        $link = 'https://www.360propguide.com/projects/crc-joyous?utm='.str_repeat('a', 300);
+
+        foreach ([
+            '3333333333' => ['submittedVia', $link, 'crc-joyous'],
+            '4444444444' => ['source_page', 'Forest Walk', 'Forest Walk'],
+            '5555555555' => ['submittedVia', 'https://www.360propguide.com/ready-to-move-flats', null],
+        ] as $phone => [$field, $page, $expected]) {
+            $this->postJson('/api/v1/leads/store', [
+                'source_website' => '360propguide.com', 'name' => 'Website Buyer', 'phone' => (string) $phone, $field => $page,
+            ], ['x-api-key' => 'test-api-key'])->assertOk()->assertJsonPath('data.project_name', $expected);
+        }
+    }
+
     public function test_duplicate_phone_with_a_different_facebook_lead_id_is_still_rejected(): void
     {
         config(['services.erp.key' => 'test-api-key']);

@@ -49,7 +49,6 @@ class AdminLeadsImport extends DefaultValueBinder implements ToCollection, WithC
         private readonly string $sourceWebsite,
         private readonly bool $excelDates = false,
         private readonly array $assignees = [],
-        public bool $updateOnly = false,
     ) {}
 
     public function sheets(): array
@@ -77,11 +76,6 @@ class AdminLeadsImport extends DefaultValueBinder implements ToCollection, WithC
         $assigneeIds = array_flip($this->assignees);
         $headings = array_flip(self::HEADINGS);
 
-        // A website query download must never create leads, whether or not the box was ticked.
-        // whitehat.realty heads its page column "Source page", 360propguide "submittedVia".
-        $this->updateOnly = $this->updateOnly
-            || array_intersect_key($rows->first()?->toArray() ?? [], ['source_page' => 0, 'submittedvia' => 0]) !== [];
-
         foreach ($rows as $index => $row) {
             $values = $row->toArray();
             // The user-facing template/export label is Project Name; keep the database field internally.
@@ -92,18 +86,6 @@ class AdminLeadsImport extends DefaultValueBinder implements ToCollection, WithC
                 }
             }
 
-            // Query downloads from the website use their own headings.
-            foreach (['phone' => 'mobile', 'project_name' => 'source_page'] as $field => $heading) {
-                if (trim((string) ($values[$field] ?? '')) === '') {
-                    $values[$field] = $values[$heading] ?? null;
-                }
-            }
-            // Only project links name a project: /projects/crc-joyous gives crc-joyous.
-            $path = (string) parse_url(trim((string) ($values['submittedvia'] ?? '')), PHP_URL_PATH);
-            if (trim((string) ($values['project_name'] ?? '')) === '' && preg_match('#^/projects/([^/]+)/?$#i', $path, $link)) {
-                $values['project_name'] = rawurldecode($link[1]);
-            }
-
             $data = array_filter(
                 array_intersect_key($values, $headings),
                 fn ($value) => trim((string) $value) !== '',
@@ -111,12 +93,6 @@ class AdminLeadsImport extends DefaultValueBinder implements ToCollection, WithC
             $rowNumber = $index + 2;
 
             if ($data === []) {
-                continue;
-            }
-
-            if ($this->updateOnly) {
-                $this->fillProjectName($data);
-
                 continue;
             }
 
@@ -192,29 +168,6 @@ class AdminLeadsImport extends DefaultValueBinder implements ToCollection, WithC
             $lead->deactivate_reason = $leadData['deactivate_reason'] ?? null;
             $lead->save();
             $this->addedCount++;
-        }
-    }
-
-    /** Matches on name and email together; only blank project names are written. */
-    private function fillProjectName(array $data): void
-    {
-        $name = mb_strtolower(trim((string) ($data['name'] ?? '')));
-        $email = mb_strtolower(trim((string) ($data['email'] ?? '')));
-        $projectName = mb_substr(trim((string) ($data['project_name'] ?? '')), 0, 255);
-        if ($name === '' || $email === '' || in_array($projectName, ['', '-'], true)) {
-            return;
-        }
-
-        $leads = Lead::query()
-            ->whereRaw('LOWER(TRIM(name)) = ?', [$name])
-            ->whereRaw('LOWER(TRIM(email)) = ?', [$email])
-            ->where(fn ($blank) => $blank->whereNull('project_name')->orWhere('project_name', ''))
-            ->get();
-
-        foreach ($leads as $lead) {
-            $lead->project_name = $projectName;
-            $lead->save();
-            $this->updatedCount++;
         }
     }
 }

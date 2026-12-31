@@ -341,6 +341,18 @@ class Lead extends Model
 		return ucwords(strtolower($pageName));
 	}
 
+    /** A link names a project only as /projects/{name}; anything else is already a name. */
+    public static function projectNameFromPage(?string $page): ?string
+    {
+        $page = trim((string) $page);
+        if (preg_match('#^https?://#i', $page)) {
+            $path = (string) parse_url($page, PHP_URL_PATH);
+            $page = preg_match('#^/projects/([^/]+)/?$#i', $path, $link) ? rawurldecode($link[1]) : '';
+        }
+
+        return $page === '' ? null : mb_substr($page, 0, 255);
+    }
+
 	public static function resolveSourcePageName(
 		?string $message,
 		?string $sourceWebsite,

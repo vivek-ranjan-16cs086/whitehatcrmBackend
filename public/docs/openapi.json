@@ -2254,7 +2254,7 @@
         ],
         "summary": "Ingest a lead from an external website",
         "operationId": "storeLead",
-        "description": "Uses the integration API key. An existing lead can be updated by matching its website and external ID.",
+        "description": "Uses the integration API key. An existing lead can be updated by matching its website and external ID. For a page field holding a link, a /projects/{name} link stores {name} as the project name and any other link is ignored. Facebook messages naming a form take precedence.",
         "security": [
           {
             "IntegrationKey": []
@@ -2290,9 +2290,22 @@
                   "source_page_name": {
                     "type": "string",
                     "nullable": true,
-                    "maxLength": 255,
+                    "maxLength": 2048,
                     "deprecated": true,
                     "description": "Legacy alias of project_name, used only when project_name is absent or empty."
+                  },
+                  "source_page": {
+                    "type": "string",
+                    "nullable": true,
+                    "maxLength": 2048,
+                    "description": "Page name or link, used when project_name and source_page_name are absent or empty."
+                  },
+                  "submittedVia": {
+                    "type": "string",
+                    "nullable": true,
+                    "maxLength": 2048,
+                    "description": "Page name or link, used when the other page fields are absent or empty.",
+                    "example": "https://www.360propguide.com/projects/crc-joyous"
                   },
                   "meta_app_name": {
                     "type": "string",
