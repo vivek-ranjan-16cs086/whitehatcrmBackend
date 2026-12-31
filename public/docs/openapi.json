@@ -6118,6 +6118,17 @@
           "visitDate": { "type": "string", "format": "date", "nullable": true },
           "pageKey": { "type": "string", "nullable": true },
           "pageName": { "type": "string", "nullable": true },
+          "project": {
+            "type": "object",
+            "nullable": true,
+            "description": "Display form of the lead's project name. Null when the lead has none.",
+            "required": ["id", "name"],
+            "properties": {
+              "id": { "type": "integer", "nullable": true, "description": "Always null; leads are no longer linked to project records." },
+              "name": { "type": "string" }
+            },
+            "example": { "id": null, "name": "Anantara World" }
+          },
           "project_name": { "type": "string", "nullable": true, "description": "Lead page name exposed as the project name for lead-list consumers." },
           "meta_app_name": { "type": "string", "nullable": true },
           "notes": {

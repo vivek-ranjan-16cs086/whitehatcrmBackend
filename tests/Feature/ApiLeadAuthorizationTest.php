@@ -298,6 +298,17 @@ class ApiLeadAuthorizationTest extends TestCase
         }
     }
 
+    public function test_lead_responses_carry_the_project_fields_the_mobile_apps_read(): void
+    {
+        $lead = Lead::create(['name' => 'Named', 'source_website' => 'whitehat.realty', 'project_name' => 'anantara-world']);
+        $blank = Lead::create(['name' => 'Blank']);
+
+        $named = (new \App\Http\Resources\LeadResource($lead->fresh()))->resolve();
+        $this->assertSame(['id' => null, 'name' => 'Anantara World'], $named['project']);
+        $this->assertSame('anantara-world', $named['pageKey']);
+        $this->assertNull((new \App\Http\Resources\LeadResource($blank->fresh()))->resolve()['project']);
+    }
+
     public function test_duplicate_phone_with_a_different_facebook_lead_id_is_still_rejected(): void
     {
         config(['services.erp.key' => 'test-api-key']);

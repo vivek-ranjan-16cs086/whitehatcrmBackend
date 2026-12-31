@@ -23,6 +23,9 @@ class LeadResource extends JsonResource
             'visitDate'   => $this->visit_date,
 			'project_name'  => $this->project_name,
 			'pageName' => $this->page_name,
+			// The mobile apps show the project from this object and filter pages by pageKey.
+			'pageKey' => $this->project_name,
+			'project' => $this->page_name ? ['id' => null, 'name' => $this->page_name] : null,
 			'meta_app_name' => $this->meta_app_name,
 		   
 		  //added
