@@ -187,6 +187,11 @@
 							<i class="bi bi-download"></i> Download Excel template
 						</a>
 						<form id="importLeadsForm" enctype="multipart/form-data">
+							<div class="form-check mb-3">
+								<input type="checkbox" id="import_update_only" name="update_only" value="1" class="form-check-input">
+								<label for="import_update_only" class="form-check-label">Only fill blank project names on existing leads (no new leads)</label>
+								<div class="form-text">Rows are matched by phone and name. A website query download can be uploaded as it is.</div>
+							</div>
 							<div class="mb-3">
 								<label for="import_source" class="form-label">Default lead source</label>
 								<select id="import_source" name="source_website" class="form-select">

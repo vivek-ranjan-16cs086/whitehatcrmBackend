@@ -49,6 +49,7 @@ class AdminLeadsImport extends DefaultValueBinder implements ToCollection, WithC
         private readonly string $sourceWebsite,
         private readonly bool $excelDates = false,
         private readonly array $assignees = [],
+        private readonly bool $updateOnly = false,
     ) {}
 
     public function sheets(): array
@@ -86,6 +87,13 @@ class AdminLeadsImport extends DefaultValueBinder implements ToCollection, WithC
                 }
             }
 
+            // Query downloads from the website use their own headings.
+            foreach (['phone' => 'mobile', 'project_name' => 'source_page'] as $field => $heading) {
+                if (trim((string) ($values[$field] ?? '')) === '') {
+                    $values[$field] = $values[$heading] ?? null;
+                }
+            }
+
             $data = array_filter(
                 array_intersect_key($values, $headings),
                 fn ($value) => trim((string) $value) !== '',
@@ -97,11 +105,18 @@ class AdminLeadsImport extends DefaultValueBinder implements ToCollection, WithC
             }
 
             $phone = trim((string) ($data['phone'] ?? ''));
+            if ($this->updateOnly && ($phone === '' || in_array(trim((string) ($data['project_name'] ?? '')), ['', '-'], true))) {
+                continue;
+            }
+
             if ($phone !== '') {
                 $duplicateQuery = Lead::matchingImportedPhone($phone);
                 $name = trim((string) ($data['name'] ?? ''));
                 if ($name !== '') {
                     $duplicateQuery->whereRaw('LOWER(TRIM(name)) = ?', [mb_strtolower($name)]);
+                }
+                if ($this->updateOnly) {
+                    $duplicateQuery->where(fn ($blank) => $blank->whereNull('project_name')->orWhere('project_name', ''));
                 }
                 $duplicate = $duplicateQuery->orderBy('id')->first();
                 if ($duplicate) {
@@ -116,6 +131,10 @@ class AdminLeadsImport extends DefaultValueBinder implements ToCollection, WithC
 
                     continue;
                 }
+            }
+
+            if ($this->updateOnly) {
+                continue;
             }
 
             foreach ($enumValues as $field => $acceptedValues) {
