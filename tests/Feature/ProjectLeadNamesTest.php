@@ -35,5 +35,14 @@ class ProjectLeadNamesTest extends TestCase
         $leads = collect($this->getJson('/api/v1/leads', $headers)->assertOk()->json('data.leads'))->keyBy('name');
         $this->assertSame(['id' => $project->id, 'name' => 'Anantara World'], $leads['One']['project']);
         $this->assertNull($leads['Three']['project']['id']);
+
+        $this->getJson('/api/v1/lead-options', $headers)->assertOk()
+            ->assertJsonPath('data.project_name.options', [
+                ['label' => 'Not set', 'value' => '__empty__'],
+                ['label' => 'Anantara-World', 'value' => 'anantara-world'],
+                ['label' => 'Forest-Walk', 'value' => 'forest-walk'],
+            ]);
+        $this->getJson('/api/v1/leads?page_name=__empty__', $headers)->assertOk()
+            ->assertJsonPath('data.total_leads', 1)->assertJsonPath('data.leads.0.name', 'Blank');
     }
 }

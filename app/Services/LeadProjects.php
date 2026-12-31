@@ -29,6 +29,18 @@ class LeadProjects
         return $attributes->get($key)[Str::slug($name)] ?? null;
     }
 
+    /** The same choices as the website's Project Name filter. */
+    public function options(User $user): array
+    {
+        $names = app(LeadHeaderFilterService::class)->forUser($user)['project_name'];
+
+        // The website capitalises these with CSS.
+        return array_map(fn (array $option) => [
+            'label' => $option['value'] === '__empty__' ? $option['label'] : ucwords($option['label'], " -"),
+            'value' => $option['value'],
+        ], $names);
+    }
+
     /** Project names found on the leads this user can see. */
     public function forUser(User $user): array
     {

@@ -97,7 +97,9 @@ class LeadController extends BaseController
 			
 			if ( isset($request->page_name)) {
 				// dd($request->page_name);
-				$query = $query->where('project_name', $request->page_name);
+				$query = $request->page_name === '__empty__'
+					? $query->where(fn ($blank) => $blank->whereNull('project_name')->orWhere('project_name', ''))
+					: $query->where('project_name', $request->page_name);
 			} 
 		
 
@@ -528,7 +530,14 @@ class LeadController extends BaseController
 		}
 
 		$data['lead_source'] = $data['source_website'];
-        $user = auth('api')->user();
+        // Names come from leads, so only a signed-in user gets them.
+        if ($user = auth('api')->user()) {
+            $data['project_name'] = [
+                'description' => 'Project Name',
+                'options' => app(\App\Services\LeadProjects::class)->options($user),
+            ];
+        }
+
 		return response()->json(['success' => true, 'data' => $data]);
 	}
 

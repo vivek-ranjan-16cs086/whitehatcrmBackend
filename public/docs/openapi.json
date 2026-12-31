@@ -1599,6 +1599,7 @@
           },
           {
             "name": "page_name",
+            "description": "Exact project name, taken from project_name options in /lead-options. Use __empty__ for leads without one.",
             "in": "query",
             "schema": { "type": "string" }
           },
@@ -1934,6 +1935,7 @@
         ],
         "summary": "Get lead options",
         "operationId": "getLeadOptions",
+        "description": "With a bearer token, data.project_name lists the project names on the leads the user can see, as {description, options: [{label, value}]}, matching the website filter. A value of __empty__ means Not set. Send a value as page_name to the lead list.",
         "security": [
           {
             "BearerAuth": []
@@ -2131,6 +2133,7 @@
           },
           {
             "name": "page_name",
+            "description": "Exact project name, taken from project_name options in /lead-options. Use __empty__ for leads without one.",
             "in": "query",
             "schema": { "type": "string" }
           },
