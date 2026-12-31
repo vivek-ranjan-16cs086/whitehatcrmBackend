@@ -331,7 +331,7 @@ public function index(Request $request, LeadEnumOptions $enums)
 		// Base query
 		$query = $this->leadService
 			->getLeads($request)
-			->with(['assignedUser', 'project']);
+			->with(['assignedUser']);
 
 		$request->validate([
 		    'open_lead_id' => 'nullable|integer|min:1',
@@ -561,7 +561,7 @@ public function index(Request $request, LeadEnumOptions $enums)
 				'source_website' => e($row->source_website ?? '-'),
 				'project_name' => $row->project_name,
 				'meta_app_name' => e($row->meta_app_name ?? '-'),
-                'project' => e($row->project?->name ?? '-'),
+				'project' => e($row->project_name ?? '-'),
                 'inventory' => e($row->inventory ?: '-'),
                 'visit_date' => $row->visit_date?->format('d M Y') ?? '-',
                 'visit_status' => e($row->visit_status ? LeadEnumOptions::label('visit_status', $row->visit_status) : '-'),

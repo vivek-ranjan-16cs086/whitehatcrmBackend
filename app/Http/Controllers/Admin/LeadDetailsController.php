@@ -40,20 +40,19 @@ class LeadDetailsController extends Controller
             return response()->json($this->section($request, $lead, $request->string('section')->toString(), $admin));
         }
         $lead->load(['assignedUser:id,name', 'project:id,name', 'subResponse.response', 'createdBy:id,name', 'updatedBy:id,name']);
-        $labels = ['id' => 'Lead ID', 'assigned_to' => 'Current owner', 'project_id' => 'Project',
+        $labels = ['id' => 'Lead ID', 'assigned_to' => 'Current owner', 'project_name' => 'Project Name',
             'sub_response_id' => 'Current response', 'created_at' => 'Arrived at', 'updated_at' => 'Last updated',
             'created_by' => 'Created by', 'updated_by' => 'Updated by', 'source_website' => 'Source',
             'source_submitted_at' => 'Source submitted at'];
         $priority = array_flip([
             'name', 'phone', 'email', 'status', 'assigned_to', 'follow_up_date',
-            'visit_status', 'visit_date', 'project_id', 'type', 'inventory',
-            'budget_min', 'budget_max', 'source_website', 'source_page_name',
+            'visit_status', 'visit_date', 'project_name', 'type', 'inventory',
+            'budget_min', 'budget_max', 'source_website',
             'message', 'notes', 'remarks', 'created_at', 'id',
         ]);
         $fields = collect($lead->getAttributes())->except(['deleted_at'])->map(function ($value, $key) use ($lead, $labels) {
             $value = match ($key) {
                 'assigned_to' => $lead->assignedUser?->name ?? 'Unassigned',
-                'project_id' => $lead->project?->name ?? $value,
                 'sub_response_id' => $lead->subResponse ? trim(($lead->subResponse->response?->name ?? '').' / '.$lead->subResponse->name, ' /') : $value,
                 'created_by' => $lead->createdBy?->name ?? $value,
                 'updated_by' => $lead->updatedBy?->name ?? $value,

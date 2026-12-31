@@ -73,7 +73,7 @@ class DashboardMetrics
         foreach ($targets->unique(fn (Target $target) => [$target->user_id, $target->project_id, $target->start_day, $target->end_day]) as $target) {
             $start = Carbon::parse($target->start_day)->startOfDay();
             $end = Carbon::parse($target->end_day)->endOfDay();
-            $leads = Lead::where('assigned_to', $target->user_id)->where('project_id', $target->project_id);
+            $leads = Lead::where('assigned_to', $target->user_id);
 
             $visits += (clone $leads)->where('visit_status', 'visited')
                 ->whereBetween('visit_date', [$start->toDateString(), $end->toDateString()])->count();
