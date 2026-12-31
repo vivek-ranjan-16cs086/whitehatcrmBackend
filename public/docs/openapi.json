@@ -2376,7 +2376,8 @@
                   },
                   "deactivate_reason": {
                     "type": "string",
-                    "nullable": true
+                    "nullable": true,
+                    "enum": ["Plot or Villa", "Budget", "Location", "Ready To Move", "Rent", "Invalid Mobile Number", "Others", "Switch Off", "Fake lead", "Not looking for Property", "General Enqury"]
                   },
                   "source_website": {
                     "type": "string",
@@ -6101,7 +6102,7 @@
           "email": { "type": "string", "nullable": true },
           "message": { "type": "string", "nullable": true },
           "status": { "type": "string", "nullable": true },
-          "deactivate_reason": { "type": "string", "nullable": true },
+          "deactivate_reason": { "type": "string", "nullable": true, "enum": ["Plot or Villa", "Budget", "Location", "Ready To Move", "Rent", "Invalid Mobile Number", "Others", "Switch Off", "Fake lead", "Not looking for Property", "General Enqury"] },
           "follow_up_date": { "type": "string", "format": "date-time", "nullable": true },
           "visitStatus": { "type": "string", "nullable": true },
           "visitDate": { "type": "string", "format": "date", "nullable": true },

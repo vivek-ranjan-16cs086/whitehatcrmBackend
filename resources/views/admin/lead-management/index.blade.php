@@ -137,18 +137,18 @@
                                     @endforeach
                                 </select>
                             </th>
-							<th class="lead-filter-heading"><span>Inventory</span>
-                                <select class="form-select form-select-sm lead-column-filter" data-lead-column-filter="inventory" aria-label="Filter Inventory">
-                                    <option value="">All</option>
-                                    @foreach($headerFilters['inventory'] as $option)
-                                        <option value="{{ $option['value'] }}">{{ $option['label'] }}</option>
-                                    @endforeach
-                                </select>
-                            </th>
 							<th class="lead-filter-heading"><span>Type</span>
                                 <select class="form-select form-select-sm lead-column-filter" data-lead-column-filter="type" aria-label="Filter Type">
                                     <option value="">All</option>
                                     @foreach($headerFilters['type'] as $option)
+                                        <option value="{{ $option['value'] }}">{{ $option['label'] }}</option>
+                                    @endforeach
+                                </select>
+                            </th>
+							<th class="lead-filter-heading"><span>Inventory</span>
+                                <select class="form-select form-select-sm lead-column-filter" data-lead-column-filter="inventory" aria-label="Filter Inventory">
+                                    <option value="">All</option>
+                                    @foreach($headerFilters['inventory'] as $option)
                                         <option value="{{ $option['value'] }}">{{ $option['label'] }}</option>
                                     @endforeach
                                 </select>
@@ -733,8 +733,8 @@ d.open_lead_id = pendingLeadId;
                 { data: 'follow_up_date' },
                 { data: 'visit_status', render: renderLeadField('visit_status') },
                 { data: 'visit_date', render: renderLeadField('visit_date') },
-                { data: 'inventory', render: renderLeadField('inventory') },
                 { data: 'type', orderable: false, searchable: false, render: renderLeadField('type') },
+                { data: 'inventory', render: renderLeadField('inventory') },
 				{ data: 'message', className: 'lead-message-cell' },
 
 				{

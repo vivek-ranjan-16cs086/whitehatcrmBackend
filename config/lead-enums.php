@@ -4,7 +4,7 @@ return [
     'status' => [
         'description' => 'Current stage of the lead.',
         'default' => 'active',
-        'values' => ['active', 'not_connected', 'follow_up', 'visit', 'deactive', 'follow_up_expired', 'follow_up_complete', 'booked', 'in_process'],
+        'values' => ['active', 'not_connected', 'follow_up', 'visit', 'deactive', 'follow_up_expired', 'follow_up_complete', 'booked'],
     ],
     'type' => [
         'description' => 'Lead interest or readiness to buy.',
@@ -34,6 +34,6 @@ return [
     'deactivate_reason' => [
         'description' => 'Reason the lead was deactivated.',
         'default' => null,
-        'values' => ['Plot or Villa', 'Budget', 'Location', 'Ready To Move', 'Rent', 'Invalid Mobile Number', 'Others', 'Switch Off'],
+        'values' => ['Plot or Villa', 'Budget', 'Location', 'Ready To Move', 'Rent', 'Invalid Mobile Number', 'Others', 'Switch Off', 'Fake lead', 'Not looking for Property', 'General Enqury'],
     ],
 ];
