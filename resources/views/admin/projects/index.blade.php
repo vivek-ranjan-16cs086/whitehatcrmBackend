@@ -39,7 +39,6 @@
 					<thead>
 						<tr>
 							<th>Project Name</th>
-							<th>Leads</th>
 							<th>Email</th>
 							<th>Phone</th>
 							<th>Address</th>
@@ -168,8 +167,6 @@ function loadAjaxList() {
                 }
             },
 
-            { data: 'leads_count', orderable: false, searchable: false },
-
             { data: 'email', render: data => data || '-' },
 
             { data: 'phone', render: data => data || '-' },
@@ -191,7 +188,7 @@ function loadAjaxList() {
         pageLength: 25,
         lengthMenu: [10, 25, 50, 100],
 
-        order: [[6, 'desc']], 
+        order: [[5, 'desc']], 
 
         dom: 'Bfrtip',
 

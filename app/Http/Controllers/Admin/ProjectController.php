@@ -74,12 +74,6 @@ class ProjectController extends Controller
             ->take($length)
             ->get();
 
-        // Leads hold only a name, so "Ace Arte" and "ace-arte" count towards the same project.
-        $slug = fn (string $name) => \Illuminate\Support\Str::slug($name) ?: $name;
-        $leadCounts = collect(app(\App\Services\LeadProjects::class)->forUser($request->user()))
-            ->groupBy(fn (array $row) => $slug($row['name']))
-            ->map->sum('leads_count');
-
         $data_arr = [];
 
         foreach ($records as $row) {
@@ -111,7 +105,6 @@ class ProjectController extends Controller
 
             $data_arr[] = [
                 "name" => e($row->name),
-                "leads_count" => $leadCounts->get($slug($row->name), 0),
                 "email" => e($row->email),
                 "phone" => e($row->phone),
                 "address" => e(\Str::limit($row->address, 30)),

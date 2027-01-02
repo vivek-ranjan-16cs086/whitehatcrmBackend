@@ -48,9 +48,10 @@ class ProjectLeadNamesTest extends TestCase
         $this->getJson('/api/v1/projects?sort_by=email', $headers)->assertUnprocessable();
 
         $this->actingAs($admin, 'web')->get(route('admin.projects.index'))->assertOk()
-            ->assertSee('id="projectsTable"', false)->assertDontSee('leadProjectsTable');
+            ->assertSee('id="projectsTable"', false)->assertDontSee('leadProjectsTable')
+            ->assertDontSee('<th>Leads</th>', false);
         $this->getJson(route('admin.projects.ajax', ['draw' => 1, 'start' => 0, 'length' => 25, 'search' => ['value' => 'Anantara']]))
-            ->assertOk()->assertJsonCount(1, 'aaData')->assertJsonPath('aaData.0.leads_count', 2);
+            ->assertOk()->assertJsonCount(1, 'aaData')->assertJsonMissingPath('aaData.0.leads_count');
 
         $this->getJson('/api/v1/lead-options', $headers)->assertOk()
             ->assertJsonPath('data.project_name.options', [

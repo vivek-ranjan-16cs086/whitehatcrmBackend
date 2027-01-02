@@ -104,6 +104,14 @@ table.dataTable tbody td:first-child {
     max-width: 80px;
 }
 
+/* The first column holds the project name, not a serial number. */
+#projectsTable thead th:first-child,
+#projectsTable tbody td:first-child {
+    width: 260px !important;
+    min-width: 260px !important;
+    max-width: none;
+}
+
 table.dataTable thead th:last-child,
 table.dataTable tbody td:last-child {
     min-width: 108px;
