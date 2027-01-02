@@ -38,7 +38,6 @@
                <table class="table" id="projectsTable">
 					<thead>
 						<tr>
-							<th>S.No.</th>
 							<th>Project Name</th>
 							<th>Leads</th>
 							<th>Email</th>
@@ -155,8 +154,6 @@ function loadAjaxList() {
         },
 
         columns: [
-            { data: 'id', orderable: false, searchable: false },
-
             {
                 data: 'name',
                 render: function (data) {
@@ -194,7 +191,7 @@ function loadAjaxList() {
         pageLength: 25,
         lengthMenu: [10, 25, 50, 100],
 
-        order: [[7, 'desc']], 
+        order: [[6, 'desc']], 
 
         dom: 'Bfrtip',
 

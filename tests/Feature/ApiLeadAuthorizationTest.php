@@ -304,7 +304,7 @@ class ApiLeadAuthorizationTest extends TestCase
         $blank = Lead::create(['name' => 'Blank']);
 
         $named = (new \App\Http\Resources\LeadResource($lead->fresh()))->resolve();
-        $this->assertSame(['id' => null, 'name' => 'Anantara World'], $named['project']);
+        $this->assertSame(['id' => \App\Models\Project::sole()->id, 'name' => 'Anantara World'], $named['project']);
         $this->assertSame('anantara-world', $named['pageKey']);
         $this->assertNull((new \App\Http\Resources\LeadResource($blank->fresh()))->resolve()['project']);
     }

@@ -36,6 +36,13 @@ class Lead extends Model
                 $lead->visit_reminded_at = null;
             }
         });
+
+        // Every way of saving a lead (app, website, import, ads) passes here. A project problem must not lose the lead.
+        static::saved(function (Lead $lead) {
+            if ($lead->isDirty('project_name')) {
+                rescue(fn () => app(\App\Services\LeadProjects::class)->addMissing($lead->page_name));
+            }
+        });
     }
 
     /** Stored as application (IST) wall time, whatever offset the client sent. */

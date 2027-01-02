@@ -81,7 +81,6 @@ class ProjectController extends Controller
             ->map->sum('leads_count');
 
         $data_arr = [];
-        $sno = $start + 1;
 
         foreach ($records as $row) {
                
@@ -111,7 +110,6 @@ class ProjectController extends Controller
 			";
 
             $data_arr[] = [
-                "id" => $sno++,
                 "name" => e($row->name),
                 "leads_count" => $leadCounts->get($slug($row->name), 0),
                 "email" => e($row->email),

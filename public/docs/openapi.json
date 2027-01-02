@@ -2239,7 +2239,7 @@
         ],
         "summary": "Ingest a lead from an external website",
         "operationId": "storeLead",
-        "description": "Uses the integration API key. An existing lead can be updated by matching its website and external ID. For a page field holding a link, a /projects/{name} link stores {name} as the project name and any other link is ignored. Facebook messages naming a form take precedence.",
+        "description": "Uses the integration API key. An existing lead can be updated by matching its website and external ID. For a page field holding a link, a /projects/{name} link stores {name} as the project name and any other link is ignored. Facebook messages naming a form take precedence. A project name with no matching project record (ignoring case, spaces and hyphens) adds one to /projects with blank contact details.",
         "security": [
           {
             "IntegrationKey": []
@@ -6130,10 +6130,10 @@
             "description": "Display form of the lead's project name. Null when the lead has none.",
             "required": ["id", "name"],
             "properties": {
-              "id": { "type": "integer", "nullable": true, "description": "Id of the visible project record with a matching name (case, spaces and hyphens ignored), otherwise null." },
+              "id": { "type": "integer", "nullable": true, "description": "Id of the project record with a matching name (case, spaces and hyphens ignored), whether or not the project is assigned to you. Null only when no record matches. Opening /projects/{id} is still limited to your projects." },
               "name": { "type": "string" }
             },
-            "example": { "id": null, "name": "Anantara World" }
+            "example": { "id": 12, "name": "Anantara World" }
           },
           "project_name": { "type": "string", "nullable": true, "description": "Lead page name exposed as the project name for lead-list consumers." },
           "meta_app_name": { "type": "string", "nullable": true },

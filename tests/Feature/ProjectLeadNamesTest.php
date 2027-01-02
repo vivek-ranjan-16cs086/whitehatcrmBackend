@@ -21,7 +21,8 @@ class ProjectLeadNamesTest extends TestCase
         $project = Project::create(['name' => 'Anantara World', 'email' => 'p@example.test', 'phone' => '1234567890']);
         Lead::create(['name' => 'One', 'project_name' => 'anantara-world']);
         Lead::create(['name' => 'Two', 'project_name' => 'anantara-world']);
-        Lead::create(['name' => 'Three', 'project_name' => 'forest-walk']);
+        // Saved without events, as a lead whose project record was deleted.
+        Lead::withoutEvents(fn () => Lead::create(['name' => 'Three', 'project_name' => 'forest-walk']));
         Lead::create(['name' => 'Blank']);
         $headers = ['Authorization' => 'Bearer '.JWTAuth::fromUser($admin)];
 
