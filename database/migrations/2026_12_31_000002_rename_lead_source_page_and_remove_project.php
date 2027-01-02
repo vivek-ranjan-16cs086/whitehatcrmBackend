@@ -16,7 +16,7 @@ return new class extends Migration
                 ->filter(fn (array $foreignKey) => in_array('project_id', $foreignKey['columns'] ?? [], true));
 
             foreach ($foreignKeys as $foreignKey) {
-                Schema::table('leads', fn (Blueprint $table) => $table->dropForeign($foreignKey['name']));
+                Schema::table('leads', fn (Blueprint $table) => $table->dropForeign($foreignKey['name'] ?? $foreignKey['columns']));
             }
 
             Schema::table('leads', fn (Blueprint $table) => $table->dropColumn('project_id'));

@@ -352,7 +352,12 @@ class LeadController extends BaseController
 					// Validation
 					$validator = Validator::make($request->all(), [
 						'visitStatus' => ['sometimes', 'string', app(LeadEnumOptions::class)->rule('visit_status')],
-						'visitDate'   => 'nullable|date|required_if:visitStatus,scheduled',
+						'visitDate'   => [
+							'required_if:visitStatus,scheduled,re-visit-plan',
+							...($request->has('visitStatus') || $request->has('visitDate')
+								? Lead::visitDateRules($request->input('visitStatus', $lead->visit_status))
+								: ['nullable', 'date']),
+						],
 
 						'status' => ['sometimes', 'string', app(LeadEnumOptions::class)->rule('status')],
 						'type'   => ['sometimes', 'string', app(LeadEnumOptions::class)->rule('type')],
@@ -373,7 +378,7 @@ class LeadController extends BaseController
 						'remarks' => 'nullable|string|required_if:status,follow_up_complete',
 						'sub_response_id' => 'nullable|exists:sub_responses,id',
 					
-					]);
+					], Lead::visitDateMessages('visitDate'));
 
 					if ($validator->fails()) {
 						return response()->json([
@@ -445,7 +450,7 @@ class LeadController extends BaseController
 							? 'N/A'
 							: LeadEnumOptions::label('visit_status', $lead->visit_status);
 						$changes[] = "Visit status updated to {$visitStatus}"
-							. ($lead->visit_date ? ' on '.$lead->visit_date->toDateString() : '');
+							. ($lead->visit_date ? ' on '.$lead->visit_date->format('Y-m-d H:i') : '');
 					}
 
 					if ($lead->isDirty('type')) {
@@ -662,11 +667,11 @@ class LeadController extends BaseController
 				: 'exclude',
 			'follow_up_date' => 'nullable|date',
 			'visit_status' => ['nullable', 'string', app(LeadEnumOptions::class)->rule('visit_status')],
-			'visit_date' => 'nullable|date',
+			'visit_date' => Lead::visitDateRules($request->input('visit_status')),
 
 			'notes' => 'nullable|string',
 			'source_website' => ['sometimes', 'nullable', 'string', app(LeadEnumOptions::class)->rule('source_website')],
-		]); 
+		], Lead::visitDateMessages('visit_date')); 
 
 		//Validation fail
 		if ($validator->fails()) {

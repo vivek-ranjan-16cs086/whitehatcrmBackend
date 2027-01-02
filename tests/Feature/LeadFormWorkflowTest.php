@@ -68,7 +68,7 @@ class LeadFormWorkflowTest extends TestCase
         $payload = [
             'name' => 'Original buyer', 'phone' => '1234567890',
             'status' => 'visit', 'type' => 'ready-to-buy', 'visit_status' => 're-visit-plan',
-            'visit_date' => '2026-11-10', 'follow_up_date' => '2026-11-09T14:35',
+            'visit_date' => '2026-11-10T11:00', 'follow_up_date' => '2026-11-09T14:35',
             'source_website' => 'Referral', 'inventory' => '3 BHK', 'project_id' => $project->id,
             'budget_min' => 100000, 'budget_max' => 200000, 'notes' => 'Buyer notes',
         ];

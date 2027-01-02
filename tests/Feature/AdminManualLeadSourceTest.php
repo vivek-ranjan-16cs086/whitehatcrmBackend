@@ -279,9 +279,9 @@ class AdminManualLeadSourceTest extends TestCase
         $this->assertDatabaseHas('leads', ['name' => 'Inbound referral', 'source_website' => 'Referral']);
 
         $csv = UploadedFile::fake()->createWithContent('leads.csv',
-            "name,source_website,status,type,visit_status,inventory,deactivate_reason\n"
-            ."Default source,,active,ready-to-buy,re-visit-plan,Studio Apartment,\n"
-            ."Row source,WHATSAPP,deactive,cold,cancelled,Villa,Budget\n"
+            "name,source_website,status,type,visit_status,inventory,deactivate_reason,visit_date\n"
+            ."Default source,,active,ready-to-buy,re-visit-plan,Studio Apartment,,2026-11-20 10:00\n"
+            ."Row source,WHATSAPP,deactive,cold,cancelled,Villa,Budget,\n"
         );
         $this->postJson(route('lead-managment.import'), ['source_website' => 'Calling', 'file' => $csv])->assertOk();
         $this->assertDatabaseHas('leads', [

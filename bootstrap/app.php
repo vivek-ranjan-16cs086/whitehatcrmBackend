@@ -19,6 +19,7 @@ return Application::configure(basePath: dirname(__DIR__))
 	->withCommands([
         App\Console\Commands\LeadReminder::class,
         App\Console\Commands\DueFollowUpReminder::class,
+        App\Console\Commands\VisitReminder::class,
     ])
     ->withMiddleware(function (Middleware $middleware): void {
 		

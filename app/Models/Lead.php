@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Traits\HasModelPermissions;
 use App\Traits\ScopedToOwner;
+use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -15,9 +16,65 @@ class Lead extends Model
 {
     public const FOLLOW_UP_STATUSES = ['follow_up', 'follow_up_expired', 'follow_up_complete'];
 
+    /** A visit in one of these states needs a time, is reminded, and lapses if left unchanged. */
+    public const SCHEDULED_VISIT_STATUSES = ['scheduled', 're-visit-plan'];
+
+    public const VISIT_TIME_MESSAGE = 'Visit date and time are required for a scheduled visit.';
+
     use HasModelPermissions;
     use HasFactory;
     use SoftDeletes;
+
+    protected $hidden = ['visit_reminded_at'];
+
+    protected static function booted(): void
+    {
+        // A rescheduled, updated or transferred visit needs a fresh reminder.
+        static::saving(function (Lead $lead) {
+            if ($lead->isDirty(['visit_status', 'visit_date', 'assigned_to'])) {
+                $lead->visit_reminded_at = null;
+            }
+        });
+    }
+
+    /** Stored as application (IST) wall time, whatever offset the client sent. */
+    public function setVisitDateAttribute($value): void
+    {
+        $this->attributes['visit_date'] = blank($value) ? null
+            : $this->fromDateTime(Carbon::parse($value)->setTimezone(config('app.timezone')));
+    }
+
+    public static function visitDateRules(?string $visitStatus): array
+    {
+        return in_array($visitStatus, self::SCHEDULED_VISIT_STATUSES, true)
+            ? ['required', 'date', 'regex:/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/']
+            : ['nullable', 'date'];
+    }
+
+    public static function visitDateMessages(string $field): array
+    {
+        return [
+            "$field.required" => self::VISIT_TIME_MESSAGE,
+            "$field.required_if" => self::VISIT_TIME_MESSAGE,
+            "$field.regex" => self::VISIT_TIME_MESSAGE,
+        ];
+    }
+
+    /** Whether submitted values differ from the saved visit, so untouched legacy rows stay editable. */
+    public function visitDiffersFrom(?string $status, ?string $date): bool
+    {
+        $time = blank($date) || strtotime($date) === false ? $date : date('Y-m-d H:i', strtotime($date));
+
+        return (string) $status !== (string) $this->visit_status
+            || (string) $time !== (string) $this->visit_date?->format('Y-m-d H:i');
+    }
+
+    public function scopeWithScheduledVisit(Builder $query): Builder
+    {
+        return $query->whereIn('visit_status', self::SCHEDULED_VISIT_STATUSES)
+            ->whereNotNull('assigned_to')
+            ->where(fn (Builder $open) => $open->whereNull('status')->orWhereNotIn('status', ['booked', 'deactive']));
+    }
 
     public function transferTo(?User $recipient, User $actor): void
     {
@@ -212,7 +269,8 @@ class Lead extends Model
 
     protected $casts = [
         'follow_up_date' => 'datetime',
-        'visit_date' => 'date',
+        'visit_date' => 'datetime',
+        'visit_reminded_at' => 'datetime',
         'source_submitted_at' => 'datetime',
 
         'budget_min' => 'decimal:2',

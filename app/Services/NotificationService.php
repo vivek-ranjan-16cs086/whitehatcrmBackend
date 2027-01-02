@@ -150,6 +150,45 @@ class NotificationService
         }
     }
 
+    public function sendDueVisitNotification(int $leadId, CarbonInterface $now): void
+    {
+        $delivery = DB::transaction(function () use ($leadId, $now) {
+            $lead = Lead::withScheduledVisit()->whereNull('visit_reminded_at')
+                ->whereBetween('visit_date', [$now->copy()->subMinutes(5), $now])
+                ->whereKey($leadId)->lockForUpdate()->first();
+            $recipient = $lead ? User::whereKey($lead->assigned_to)->where('enable', true)->first() : null;
+            if (!$recipient) {
+                return null;
+            }
+
+            $lead->forceFill(['visit_reminded_at' => $now])->save();
+            $notification = Notification::create([
+                'user_id' => $recipient->id,
+                'title' => 'Site Visit Due Now',
+                'message' => sprintf(
+                    'Visit with %s at %s. Update the visit status within 10 minutes or it will be cancelled.',
+                    Str::limit($lead->name, 50),
+                    $lead->visit_date->format('g:i A')
+                ),
+                'type' => Notification::VISIT_DUE,
+                'data' => [
+                    'type' => Notification::VISIT_DUE,
+                    'leadId' => (string) $lead->id,
+                    'leadName' => (string) $lead->name,
+                    'visit_date' => $lead->visit_date->toIso8601String(),
+                ],
+            ]);
+
+            return [$recipient, $notification];
+        });
+
+        if ($delivery) {
+            [$recipient, $notification] = $delivery;
+            $payload = [...$notification->data, 'notification_id' => (string) $notification->id];
+            $this->firebase->sendToUser($recipient, $notification->title, $notification->message, $payload);
+        }
+    }
+
     public function sendLeadStatusUpdateNotification($lead, $oldStatus)
     {
         // admin

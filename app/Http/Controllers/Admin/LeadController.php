@@ -563,7 +563,7 @@ public function index(Request $request, LeadEnumOptions $enums)
 				'meta_app_name' => e($row->meta_app_name ?? '-'),
 				'project' => e($row->project_name ?? '-'),
                 'inventory' => e($row->inventory ?: '-'),
-                'visit_date' => $row->visit_date?->format('d M Y') ?? '-',
+                'visit_date' => $row->visit_date?->format('d M Y, h:i A') ?? '-',
                 'visit_status' => e($row->visit_status ? LeadEnumOptions::label('visit_status', $row->visit_status) : '-'),
 				'status' => $statusBadge,
 				'type' => $typeBadge,
@@ -721,11 +721,17 @@ public function index(Request $request, LeadEnumOptions $enums)
         $field = $data['field'];
         $valueRules = match ($field) {
             'project_name' => ['present', 'nullable', 'string', 'max:255'],
-            'visit_date' => ['present', 'nullable', 'date_format:Y-m-d'],
+            'visit_date' => ['present', ...Lead::visitDateRules($lead->visit_status)],
             default => ['present', 'nullable', 'string', $enums->rule($field)],
         };
-        $validated = $request->validate(['value' => $valueRules]);
+        $validated = $request->validate(['value' => $valueRules], Lead::visitDateMessages('value'));
         $value = $validated['value'];
+        $visitDate = null;
+        if ($field === 'visit_status' && in_array($value, Lead::SCHEDULED_VISIT_STATUSES, true)) {
+            $visitDate = $request->validate(
+                ['visit_date' => Lead::visitDateRules($value)], Lead::visitDateMessages('visit_date')
+            )['visit_date'];
+        }
         $reason = null;
         if ($field === 'status' && $value === 'deactive') {
             $reasonData = $request->validate([
@@ -733,15 +739,17 @@ public function index(Request $request, LeadEnumOptions $enums)
             ]);
             $reason = $reasonData['deactivate_reason'];
         }
-        DB::transaction(function () use ($request, $lead, $field, $value, $reason) {
+        DB::transaction(function () use ($request, $lead, $field, $value, $reason, $visitDate) {
             $lockedLead = Lead::whereKey($lead->id)->lockForUpdate()->firstOrFail();
             abort_if(!$request->user()->canViewAllLeads() && (string) $lockedLead->assigned_to !== (string) $request->user()->id, 404);
             $oldValue = $lockedLead->getRawOriginal($field);
-            if ((string) $oldValue === (string) $value && ($field !== 'status' || $lockedLead->deactivate_reason === $reason)) {
+            $rescheduled = $visitDate !== null && $lockedLead->visitDiffersFrom($value, $visitDate);
+            if (!$rescheduled && (string) $oldValue === (string) $value && ($field !== 'status' || $lockedLead->deactivate_reason === $reason)) {
                 return;
             }
             $lockedLead->setAttribute($field, $value);
             if ($field === 'status') $lockedLead->deactivate_reason = $reason;
+            if ($visitDate !== null) $lockedLead->visit_date = $visitDate;
             $lockedLead->save();
             $label = \App\Support\LeadFormFields::FIELDS[$field][0];
             $oldLabel = $oldValue;
@@ -756,6 +764,7 @@ public function index(Request $request, LeadEnumOptions $enums)
                 // Match the mobile lead update endpoint and legacy MySQL event types.
                 'event_type' => 'STATUS',
                 'message' => $label.' changed from '.($oldLabel ?: 'None').' to '.($newLabel ?: 'None')
+                    .($visitDate !== null ? ' on '.$lockedLead->visit_date->format('Y-m-d H:i') : '')
                     .($reason ? '. Reason: '.$reason : ''),
             ]);
         });
@@ -890,11 +899,17 @@ public function index(Request $request, LeadEnumOptions $enums)
             }
             $isDeactive = ($request->input('status') ?? $lead->status) === 'deactive';
             $fieldRules['deactivate_reason'] = [$isDeactive ? 'required' : 'nullable', 'string', $enums->rule('deactivate_reason')];
+            $visitStatus = $request->exists('visit_status') ? $request->input('visit_status') : $lead->visit_status;
+            $visitDate = $request->exists('visit_date') ? $request->input('visit_date') : $lead->visit_date?->format('Y-m-d H:i');
+            if ($lead->visitDiffersFrom($visitStatus, $visitDate)) {
+                $request->merge(['visit_date' => $visitDate]);
+                $fieldRules['visit_date'] = Lead::visitDateRules($visitStatus);
+            }
             $rules = array_intersect_key($fieldRules, $availableColumns);
 			$validated = $request->validate([
 				'id' => 'required|integer|exists:leads,id',
 				...$rules,
-			]);
+			], Lead::visitDateMessages('visit_date'));
 
             $oldStatus = $lead->status;
             $oldAssignedUserId = $lead->assigned_to;
@@ -984,11 +999,11 @@ public function index(Request $request, LeadEnumOptions $enums)
 				'notes' => 'nullable|string',
                 'deactivate_reason' => ['required_if:status,deactive', 'nullable', 'string', $enums->rule('deactivate_reason')],
                 'visit_status' => ['nullable', 'string', $enums->rule('visit_status')],
-                'visit_date' => 'nullable|date',
+                'visit_date' => Lead::visitDateRules($request->input('visit_status')),
                 'inventory' => ['nullable', 'string', $enums->rule('inventory')],
                 'budget_min' => 'nullable|numeric|min:0',
                 'budget_max' => 'nullable|numeric|min:0|gte:budget_min',
-			]);
+			], Lead::visitDateMessages('visit_date'));
 
 			$assignedUserId = $validated['assigned_to'] ?? null;
 			if ($assignedUserId && !is_numeric($assignedUserId)) {

@@ -11,6 +11,8 @@ class Notification extends Model
 
     public const DUE_FOLLOWUP_LEADS = 'DUE_FOLLOWUP_LEADS';
 
+    public const VISIT_DUE = 'VISIT_DUE';
+
     protected $fillable = [
         'user_id',
         'title',

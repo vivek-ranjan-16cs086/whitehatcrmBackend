@@ -9,3 +9,4 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 Schedule::command('crm:lead-reminder')->everyTwoHours();
 Schedule::command('crm:due-followup-reminder')->everyMinute();
+Schedule::command('crm:visit-reminder')->everyMinute();

@@ -39,6 +39,8 @@ class LeadImportTemplate
             ->setErrorStyle(DataValidation::STYLE_STOP)
             ->setShowErrorMessage(true)
             ->setError('Enter a valid follow-up date, such as 2026-11-26.');
+        $visitColumn = Coordinate::stringFromColumnIndex(array_search('visit_date', AdminLeadsImport::HEADINGS, true) + 1);
+        $leads->getStyle($visitColumn.':'.$visitColumn)->getNumberFormat()->setFormatCode('yyyy-mm-dd hh:mm');
 
         $choices = $workbook->createSheet()->setTitle('Choices');
         $choices->setSheetState(Worksheet::SHEETSTATE_HIDDEN);

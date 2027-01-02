@@ -34,7 +34,7 @@ async function setup(page, editable = true) {
     });
     await page.addScriptTag({content: script});
     await page.evaluate(() => {
-        const row = {lead_id: 9, name: 'Buyer', edit_data: {status: 'active', type: 'cold', inventory: '2 BHK', project_id: 4, visit_status: 'scheduled', visit_date: '2026-11-16'}};
+        const row = {lead_id: 9, name: 'Buyer', edit_data: {status: 'active', type: 'cold', inventory: '2 BHK', project_id: 4, visit_status: 'scheduled', visit_date: '2026-11-16 10:00:00'}};
         document.querySelector('tbody').innerHTML = '<tr>' + Object.keys(row.edit_data).map(field => '<td>' + renderLeadField(field)(String(row.edit_data[field]), 'display', row) + '</td>').join('') + '</tr>';
     });
 }
@@ -44,7 +44,7 @@ test('all selectable cells preserve current values and visit uses a date picker'
     await expect(page.locator('select.lead-field-select')).toHaveCount(5);
     await expect(page.locator('[data-field="project_id"]')).toHaveValue('4');
     await expect(page.locator('[data-field="type"]')).toHaveValue('cold');
-    await expect(page.locator('input[type="date"]')).toHaveValue('2026-11-16');
+    await expect(page.locator('input[type="datetime-local"]')).toHaveValue('2026-11-16T10:00');
     expect(await page.evaluate(() => renderLeadField('status')('Active', 'export', {}))).toBe('Active');
 });
 

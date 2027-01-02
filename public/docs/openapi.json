@@ -995,8 +995,8 @@
                         "performance_percentage": { "type": "number" },
                         "followup_percentage": { "type": "number" },
                         "unassigned_leads": { "type": "integer" },
-                        "weekly_visit_target": { "type": "integer" },
-                        "weekly_booking_target": { "type": "integer" }
+                        "weekly_visit_target": { "type": "integer", "description": "Visits done in the current target period." },
+                        "weekly_booking_target": { "type": "integer", "description": "Bookings in the current calendar month. The key name is historical." }
                       }
                     }
                   }
@@ -1062,7 +1062,9 @@
                   "visit_date": {
                     "type": "string",
                     "format": "date-time",
-                    "nullable": true
+                    "nullable": true,
+                    "description": "Visit date and time. Mandatory, including the time, when the visit status is `scheduled` or `re-visit-plan`. Stored and returned in Asia/Kolkata; a value without an offset is read as Asia/Kolkata.",
+                    "example": "2027-01-05T10:00:00+05:30"
                   },
                   "notes": {
                     "type": "string",
@@ -1761,7 +1763,16 @@
                                 ]
                               },
                               "label": { "type": "string" },
-                              "value": { "type": "integer" }
+                              "value": { "type": "integer" },
+                              "target": {
+                                "type": "integer",
+                                "description": "Required number. Present only on weekly_visit_target (site visits of the targets running today) and weekly_booking_target (bookings of the targets ending this calendar month). 0 when no target is set."
+                              },
+                              "display": {
+                                "type": "string",
+                                "description": "Done/required, for example 0/2. Present only on the two target cards.",
+                                "example": "0/2"
+                              }
                             }
                           }
                         },
@@ -2382,7 +2393,8 @@
                     "type": "string",
                     "format": "date-time",
                     "nullable": true,
-                    "description": "Required for a scheduled visit."
+                    "description": "Visit date and time. Mandatory, including the time, when the visit status is `scheduled` or `re-visit-plan`. Stored and returned in Asia/Kolkata; a value without an offset is read as Asia/Kolkata. Required when visitStatus is `scheduled` or `re-visit-plan` (422 otherwise). The assignee is notified at this time, and the visit becomes `cancelled` if it is not updated within 10 minutes of that notification.",
+                    "example": "2027-01-05T10:00:00+05:30"
                   },
                   "status": { "type": "string" },
                   "type": { "type": "string" },
@@ -6139,7 +6151,7 @@
           "deactivate_reason": { "type": "string", "nullable": true, "enum": ["Plot or Villa", "Budget", "Location", "Ready To Move", "Rent", "Invalid Mobile Number", "Others", "Switch Off", "Fake lead", "Not looking for Property", "General Enqury"] },
           "follow_up_date": { "type": "string", "format": "date-time", "nullable": true },
           "visitStatus": { "type": "string", "nullable": true },
-          "visitDate": { "type": "string", "format": "date", "nullable": true },
+          "visitDate": { "type": "string", "format": "date-time", "nullable": true, "description": "Visit date and time in Asia/Kolkata. Visits recorded before times were collected read 10:00.", "example": "2027-01-05T10:00:00+05:30" },
           "pageKey": { "type": "string", "nullable": true },
           "pageName": { "type": "string", "nullable": true },
           "project": {

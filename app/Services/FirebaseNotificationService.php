@@ -43,7 +43,8 @@ class FirebaseNotificationService
             ->withNotification(Notification::create($title, $body))
             ->withData($data);
 
-        if (($data['type'] ?? null) === \App\Models\Notification::DUE_FOLLOWUP_LEADS) {
+        $urgent = [\App\Models\Notification::DUE_FOLLOWUP_LEADS, \App\Models\Notification::VISIT_DUE];
+        if (in_array($data['type'] ?? null, $urgent, true)) {
             $message = $message->withAndroidConfig(['priority' => 'high', 'ttl' => '300s']);
         }
 

@@ -35,7 +35,8 @@ class DashboardMetrics
         $conversion = $assigned > 0
             ? (int) round($assignedBooked / $assigned * 100)
             : 0;
-        [$visits, $bookings] = $this->weeklyAchievements($user, $team, $now->toDateString());
+        [$visits, $visitTarget] = $this->weeklyVisits($user, $team, $now);
+        [$bookings, $bookingTarget] = $this->monthlyBookings($user, $team, $now);
 
         $cards = [
             ['key' => 'total_leads', 'label' => 'Total Leads', 'value' => $total],
@@ -46,8 +47,11 @@ class DashboardMetrics
             ['key' => 'expired_leads', 'label' => 'Expired Follow-ups', 'value' => (int) $statusCounts->get('follow_up_expired', 0)],
             ...($team ? [['key' => 'booked_leads', 'label' => 'Booked Leads', 'value' => $booked]] : []),
             ['key' => 'performance_percentage', 'label' => 'Performance & Ranking', 'value' => $conversion],
-            ['key' => 'weekly_visit_target', 'label' => 'Weekly Target (Visit)', 'value' => $visits],
-            ['key' => 'weekly_booking_target', 'label' => 'Weekly Target (Booking)', 'value' => $bookings],
+            ['key' => 'weekly_visit_target', 'label' => 'Weekly Target (Visit)', 'value' => $visits,
+                'target' => $visitTarget, 'display' => "$visits/$visitTarget"],
+            // The key predates the monthly figure and is kept for existing clients.
+            ['key' => 'weekly_booking_target', 'label' => 'Monthly Target (Booking)', 'value' => $bookings,
+                'target' => $bookingTarget, 'display' => "$bookings/$bookingTarget"],
         ];
 
         return [
@@ -59,27 +63,46 @@ class DashboardMetrics
         ];
     }
 
-    private function weeklyAchievements(User $user, bool $team, string $today): array
+    /** Visits done against visits required, for the targets running today. */
+    private function weeklyVisits(User $user, bool $team, CarbonInterface $now): array
     {
         $targets = Target::query()
             ->where('status', 'active')
-            ->whereDate('start_day', '<=', $today)
-            ->whereDate('end_day', '>=', $today)
+            ->whereDate('start_day', '<=', $now->toDateString())
+            ->whereDate('end_day', '>=', $now->toDateString())
             ->when(!$team, fn ($query) => $query->where('user_id', $user->id))
-            ->get(['user_id', 'project_id', 'start_day', 'end_day']);
+            ->get(['user_id', 'start_day', 'end_day', 'site_visited']);
 
-        $visits = 0;
-        $bookings = 0;
-        foreach ($targets->unique(fn (Target $target) => [$target->user_id, $target->project_id, $target->start_day, $target->end_day]) as $target) {
-            $start = Carbon::parse($target->start_day)->startOfDay();
-            $end = Carbon::parse($target->end_day)->endOfDay();
-            $leads = Lead::where('assigned_to', $target->user_id);
-
-            $visits += (clone $leads)->where('visit_status', 'visited')
-                ->whereBetween('visit_date', [$start->toDateString(), $end->toDateString()])->count();
-            $bookings += $leads->where('status', 'booked')->whereBetween('created_at', [$start, $end])->count();
+        $done = 0;
+        // Targets for several projects share a period; count each user's visits once.
+        foreach ($targets->unique(fn (Target $target) => [$target->user_id, $target->start_day, $target->end_day]) as $target) {
+            $done += Lead::where('assigned_to', $target->user_id)
+                ->where('visit_status', 'visited')
+                ->whereDate('visit_date', '>=', $target->start_day)
+                ->whereDate('visit_date', '<=', $target->end_day)
+                ->count();
         }
 
-        return [$visits, $bookings];
+        return [$done, (int) $targets->sum('site_visited')];
+    }
+
+    /** Bookings this calendar month against the targets whose period ends in it. */
+    private function monthlyBookings(User $user, bool $team, CarbonInterface $now): array
+    {
+        $start = Carbon::parse($now)->startOfMonth();
+        $end = Carbon::parse($now)->endOfMonth();
+        $targets = Target::query()
+            ->whereIn('status', ['active', 'completed'])
+            ->whereDate('end_day', '>=', $start->toDateString())
+            ->whereDate('end_day', '<=', $end->toDateString())
+            ->when(!$team, fn ($query) => $query->where('user_id', $user->id))
+            ->get(['user_id', 'booking_set']);
+
+        $done = Lead::whereIn('assigned_to', $team ? $targets->pluck('user_id')->unique()->all() : [$user->id])
+            ->where('status', 'booked')
+            ->whereBetween('created_at', [$start, $end])
+            ->count();
+
+        return [$done, (int) $targets->sum('booking_set')];
     }
 }

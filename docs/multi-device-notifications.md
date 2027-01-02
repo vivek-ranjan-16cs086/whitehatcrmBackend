@@ -32,6 +32,10 @@ Firebase UNREGISTERED responses remove only the matching unchanged token. Other 
 
 Run Laravel's scheduler every minute with `php artisan schedule:run`. The `crm:due-followup-reminder` command sends an enabled assignee one notification per lead and scheduled time on the first scheduler run at or after the scheduled time (up to five minutes late if the scheduler is delayed). Android pushes use high priority and a five-minute delivery lifetime. The same command moves overdue leads in `follow_up` status to `follow_up_expired` and records the original scheduled time in the timeline.
 
+## Site visit reminders
+
+`crm:visit-reminder` runs every minute. At the visit time it sends the assignee a `VISIT_DUE` notification (data: `leadId`, `leadName`, `visit_date`, `notification_id`) for visits in `scheduled` or `re-visit-plan`. If the visit status or time is still unchanged 10 minutes after that notification, the visit status becomes `cancelled` and the timeline records it. Only reminded visits are cancelled: visits that were already past when this was deployed, have no assignee or an inactive one, or belong to booked or deactivated leads are left alone.
+
 Follow-up reminders use the `DUE_FOLLOWUP_LEADS` type. Firebase sends `notification_id`, `leadId`, `follow_up_date`, and a one-item `leads` summary as a JSON string. Notification history provides the notification ID as `id`.
 
 Call `GET /api/v1/due_followup_leads?notification_id=123` with the recipient's Bearer token to fetch the notified lead if still assigned to them. The response includes `data.total` and `data.leads`.

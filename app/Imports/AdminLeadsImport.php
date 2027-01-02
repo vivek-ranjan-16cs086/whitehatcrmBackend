@@ -42,6 +42,7 @@ class AdminLeadsImport extends DefaultValueBinder implements ToCollection, WithC
         'inventory',
         'deactivate_reason',
         'assigned_to',
+        'visit_date',
     ];
 
     public function __construct(
@@ -134,6 +135,13 @@ class AdminLeadsImport extends DefaultValueBinder implements ToCollection, WithC
                 $data['follow_up_date'] = Date::excelToDateTimeObject((float) $followUpDate)->format('Y-m-d H:i:s');
             }
 
+            $visitDate = trim((string) ($data['visit_date'] ?? ''));
+            if ($this->excelDates && is_numeric($visitDate) && $visitDate >= 1 && $visitDate <= 2958465) {
+                // A whole number is a date cell without a time, which a scheduled visit does not accept.
+                $data['visit_date'] = Date::excelToDateTimeObject((float) $visitDate)
+                    ->format(str_contains($visitDate, '.') ? 'Y-m-d H:i:s' : 'Y-m-d');
+            }
+
             $assignee = trim((string) ($data['assigned_to'] ?? ''));
             $data['assigned_to'] = $assignee === '' ? null : ($assigneeIds[$assignee] ?? $assignee);
 
@@ -145,10 +153,11 @@ class AdminLeadsImport extends DefaultValueBinder implements ToCollection, WithC
                 ...$enumRules,
                 'source_website' => 'nullable|string|max:255',
                 'follow_up_date' => 'nullable|date',
+                'visit_date' => Lead::visitDateRules($data['visit_status'] ?? null),
                 'notes' => 'nullable|string',
                 'project_name' => 'nullable|string|max:255',
                 'assigned_to' => ['nullable', 'integer', Rule::in(array_keys($this->assignees))],
-            ]);
+            ], Lead::visitDateMessages('visit_date'));
 
             if ($validator->fails()) {
                 $this->rowErrors[$rowNumber] = $validator->errors()->all();

@@ -450,8 +450,12 @@ function renderLeadField(field) {
             style: 'min-width:140px'
         };
         if (field === 'visit_date') {
-            return $('<input>', {...attributes, class: 'form-control form-control-sm lead-field-select', type: 'date', value: value.substring(0, 10)})
-                .attr('data-current-value', value.substring(0, 10)).prop('outerHTML');
+            const local = value.replace(' ', 'T').substring(0, 16);
+            return $('<input>', {...attributes, class: 'form-control form-control-sm lead-field-select', type: 'datetime-local', value: local, 'data-visit-date': local, style: 'min-width:190px'})
+                .attr('data-current-value', local).prop('outerHTML');
+        }
+        if (field === 'visit_status') {
+            attributes['data-visit-date'] = String(row.edit_data?.visit_date ?? '').replace(' ', 'T').substring(0, 16);
         }
         const choices = field === 'project_name'
             ? inlineLeadProjects.map(project => ({value: String(project.id), label: project.name}))
@@ -466,7 +470,10 @@ function renderLeadField(field) {
     };
 }
 
-$(document).on('change', '.lead-field-select', async function () {
+// A date-time input fires change after each segment, so it saves once the user leaves it.
+$(document).on('keydown', 'input.lead-field-select', function (event) { if (event.key === 'Enter') this.blur(); });
+$(document).on('change focusout', '.lead-field-select', async function (event) {
+    if ((event.type === 'change') === (this.tagName === 'INPUT') || this.disabled) return;
     const input = $(this);
     const previous = this.dataset.currentValue;
     const next = this.value;
@@ -488,12 +495,19 @@ $(document).on('change', '.lead-field-select', async function () {
             warning.inputPlaceholder = 'Choose a deactivation reason';
             warning.inputValidator = reason => reason ? undefined : 'Select a deactivation reason.';
         }
+        const scheduling = field === 'visit_status' && ['scheduled', 're-visit-plan'].includes(next);
+        if (scheduling) {
+            warning.input = 'datetime-local';
+            warning.inputLabel = 'Visit date and time';
+            warning.inputValue = this.dataset.visitDate || '';
+            warning.inputValidator = time => time ? undefined : 'Choose the visit date and time.';
+        }
         const result = await Swal.fire(warning);
         if (!result.isConfirmed) { input.val(previous); return; }
         const response = await $.ajax({
             url: '{{ route("lead-management.update-field") }}', type: 'POST',
             headers: { 'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content') },
-            data: { id: this.dataset.leadId, field: field, value: next || '', ...(deactivating ? {deactivate_reason: result.value} : {}) }
+            data: { id: this.dataset.leadId, field: field, value: next || '', ...(deactivating ? {deactivate_reason: result.value} : {}), ...(scheduling ? {visit_date: result.value} : {}) }
         });
         if (!response.success) throw new Error(response.message || 'Could not update lead.');
         this.dataset.currentValue = next;
@@ -924,7 +938,7 @@ $(document).on('change', '#leadPageLength', function () {
 		$('#edit_id').val($(this).data('id'));
 		fields.forEach(function (field) {
 			let value = lead[field] ?? '';
-			if (['source_submitted_at', 'follow_up_date'].includes(field) && value) {
+			if (['source_submitted_at', 'follow_up_date', 'visit_date'].includes(field) && value) {
 				value = String(value).replace(' ', 'T').substring(0, 16);
 			}
             const input = $('#edit_' + field);
@@ -987,7 +1001,7 @@ $(document).on('change', '#leadPageLength', function () {
 					Swal.fire({
 						icon: 'error',
 						title: 'Could not update lead',
-						text: xhr.responseJSON?.message || 'The server could not update this lead. Please try again.'
+						text: Object.values(xhr.responseJSON?.errors || {}).flat().join(' ') || xhr.responseJSON?.message || 'The server could not update this lead. Please try again.'
 					});
 				});
 			}

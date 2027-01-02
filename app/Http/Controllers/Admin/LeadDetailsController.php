@@ -23,13 +23,13 @@ class LeadDetailsController extends Controller
         return $admin;
     }
 
-    private function time($value, bool $dateOnly = false): ?string
+    private function time($value): ?string
     {
         if (! $value) {
             return null;
         }
 
-        return Carbon::parse($value)->timezone('Asia/Kolkata')->format($dateOnly ? 'd M Y' : 'd M Y, h:i A').($dateOnly ? '' : ' IST');
+        return Carbon::parse($value)->timezone('Asia/Kolkata')->format('d M Y, h:i A').' IST';
     }
 
     public function show(Request $request, Lead $lead)
@@ -50,14 +50,14 @@ class LeadDetailsController extends Controller
             'budget_min', 'budget_max', 'source_website',
             'message', 'notes', 'remarks', 'created_at', 'id',
         ]);
-        $fields = collect($lead->getAttributes())->except(['deleted_at'])->map(function ($value, $key) use ($lead, $labels) {
+        $fields = collect($lead->getAttributes())->except(['deleted_at', 'visit_reminded_at'])->map(function ($value, $key) use ($lead, $labels) {
             $value = match ($key) {
                 'assigned_to' => $lead->assignedUser?->name ?? 'Unassigned',
                 'sub_response_id' => $lead->subResponse ? trim(($lead->subResponse->response?->name ?? '').' / '.$lead->subResponse->name, ' /') : $value,
                 'created_by' => $lead->createdBy?->name ?? $value,
                 'updated_by' => $lead->updatedBy?->name ?? $value,
                 'created_at', 'updated_at', 'source_submitted_at' => $this->time($value),
-                'visit_date' => $this->time($value, true),
+                'visit_date' => $this->time($value),
                 'follow_up_date' => $this->time($value),
                 default => $value,
             };
