@@ -31,42 +31,6 @@
         </div>
     @endif
 
-    {{-- ── Project names received on leads ── --}}
-    <div class="card mb-4">
-        <div class="card-body">
-            <h6 class="fw-semibold mb-1">Lead project names ({{ $leadProjects->count() }})</h6>
-            <p class="small text-muted">Taken from your leads. Create a project record to add contacts and documents.</p>
-            <div class="table-responsive">
-                <table class="table" id="leadProjectsTable">
-                    <thead>
-                        <tr>
-                            <th>Project Name</th>
-                            <th>Leads</th>
-                            <th>Project Record</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach ($leadProjects as $leadProject)
-                            <tr>
-                                <td class="fw-semibold">{{ $leadProject['name'] }}</td>
-                                <td>{{ $leadProject['leads_count'] }}</td>
-                                <td>
-                                    @if ($leadProject['project_id'])
-                                        <span class="badge bg-success">Added</span>
-                                    @else
-                                        <button type="button" class="btn btn-sm btn-outline-primary btn-create-from-lead" data-name="{{ $leadProject['name'] }}">Create project</button>
-                                    @endif
-                                </td>
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    </div>
-
-    <h6 class="fw-semibold">Project records</h6>
-
     {{-- ── Projects Table ── --}}
     <div class="card" id="projectsCard">
         <div class="card-body p-0 mt-3">
@@ -76,6 +40,7 @@
 						<tr>
 							<th>S.No.</th>
 							<th>Project Name</th>
+							<th>Leads</th>
 							<th>Email</th>
 							<th>Phone</th>
 							<th>Address</th>
@@ -175,19 +140,8 @@
 <script>
 $(document).ready(function () {
     loadAjaxList();
-    $('#leadProjectsTable').DataTable({ pageLength: 10, order: [[1, 'desc']] });
 });
 
-// Delegated, so buttons on later table pages work too.
-let createdFromLead = false;
-$(document).on('click', '.btn-create-from-lead', function () {
-    $('#btnAddProject').trigger('click');
-    $('#name').val(this.dataset.name);
-    createdFromLead = true;
-});
-$(document).on('hidden.bs.modal', '#projectModal', function () {
-    createdFromLead = false;
-});
 function loadAjaxList() {
 
     $('#projectsTable').DataTable({
@@ -217,14 +171,16 @@ function loadAjaxList() {
                 }
             },
 
-            { data: 'email', orderable: true },
+            { data: 'leads_count', orderable: false, searchable: false },
 
-            { data: 'phone', orderable: true },
+            { data: 'email', render: data => data || '-' },
+
+            { data: 'phone', render: data => data || '-' },
 
             {
                 data: 'address',
                 render: function (data) {
-                    return data ? data.substring(0, 30) + '...' : '-';
+                    return data || '-';
                 }
             },
 
@@ -235,10 +191,10 @@ function loadAjaxList() {
             { data: 'action', orderable: false, searchable: false }
         ],
 
-        pageLength: 20,
+        pageLength: 25,
         lengthMenu: [10, 25, 50, 100],
 
-        order: [[6, 'desc']], 
+        order: [[7, 'desc']], 
 
         dom: 'Bfrtip',
 
@@ -335,8 +291,6 @@ $(function () {
             success: function(res) {
                 btn.prop('disabled', false).text('Save Project');
                 if(res.status) {
-                    // Reload so the lead name shows its new record.
-                    if (createdFromLead) return window.location.reload();
                     $('#projectModal').modal('hide');
                     Swal.fire({
                         title: 'Success!',

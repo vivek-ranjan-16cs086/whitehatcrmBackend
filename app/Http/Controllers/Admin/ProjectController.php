@@ -25,14 +25,7 @@ class ProjectController extends Controller
      */
     public function index(LeadEnumOptions $enums)
     {
-        // One row per project, so "Ace Arte" and "ace-arte" are counted together.
-        $leadProjects = collect(app(\App\Services\LeadProjects::class)->forUser(auth()->user()))
-            ->groupBy(fn (array $row) => \Illuminate\Support\Str::slug($row['name']) ?: $row['name'])
-            ->map(fn ($rows) => [...$rows->first(), 'leads_count' => $rows->sum('leads_count')])
-            ->sortByDesc('leads_count')
-            ->values();
-
-        return view('admin.projects.index', ['inventoryOptions' => $enums->options('inventory'), 'leadProjects' => $leadProjects]);
+        return view('admin.projects.index', ['inventoryOptions' => $enums->options('inventory')]);
     }
 
     public function ajaxList(Request $request)
@@ -74,10 +67,18 @@ class ProjectController extends Controller
         $totalRecords = Project::count();
         $totalRecordswithFilter = (clone $query)->count();
 
+        // Projects can share a name or date; the id keeps rows from repeating or going missing between pages.
         $records = $query->orderBy($columnName, $columnSortOrder)
+            ->orderBy('id')
             ->skip($start)
             ->take($length)
             ->get();
+
+        // Leads hold only a name, so "Ace Arte" and "ace-arte" count towards the same project.
+        $slug = fn (string $name) => \Illuminate\Support\Str::slug($name) ?: $name;
+        $leadCounts = collect(app(\App\Services\LeadProjects::class)->forUser($request->user()))
+            ->groupBy(fn (array $row) => $slug($row['name']))
+            ->map->sum('leads_count');
 
         $data_arr = [];
         $sno = $start + 1;
@@ -112,6 +113,7 @@ class ProjectController extends Controller
             $data_arr[] = [
                 "id" => $sno++,
                 "name" => e($row->name),
+                "leads_count" => $leadCounts->get($slug($row->name), 0),
                 "email" => e($row->email),
                 "phone" => e($row->phone),
                 "address" => e(\Str::limit($row->address, 30)),
