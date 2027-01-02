@@ -21,7 +21,7 @@ class TeamActivity
     {
         $this->authorizeTeam($request, $team);
         abort_unless($response->user_id && $team->members()->whereDoesntHave('roles', fn ($q) => $q->where('name', 'super-admin'))->whereKey($response->user_id)->exists()
-            && $response->lead()->whereIn('project_id', $team->memberProjectIds($response->user_id))->exists(), 404);
+            && $response->lead()->forProjects($team->memberProjectIds($response->user_id))->exists(), 404);
 
         return $response->streamRecording();
     }
@@ -46,6 +46,9 @@ class TeamActivity
         }
 
         $leads = Lead::query();
+        if (isset($filters['project_id'])) {
+            $leads->forProjects([$filters['project_id']]);
+        }
         if (isset($filters['lead_id'])) {
             $leads->whereKey($filters['lead_id']);
         }
@@ -61,7 +64,7 @@ class TeamActivity
                 'calls' => LeadTimelineEvent::whereIn('user_id', $ids)->where('event_type', 'CALL'),
                 default => LeadTimelineEvent::whereIn('user_id', $ids),
             };
-            $query->whereIn('lead_id', $leads->select('id'))->with('lead:id,name');
+            $query->whereIn('lead_id', $leads->select('id'))->with('lead:id,name,project_name,source_website');
         }
         $rows = $query->latest()->orderByDesc('id')->paginate(25)->withQueryString();
         $names = $members->pluck('name', 'id');

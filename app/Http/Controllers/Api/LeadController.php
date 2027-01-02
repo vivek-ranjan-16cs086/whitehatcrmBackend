@@ -36,6 +36,18 @@ class LeadController extends BaseController
 		$this->notificationService = $notificationService;
 	}
 	
+	/** Ids from project_id or project_ids[]; empty when the list is not filtered by project. */
+	private function projectFilter(Request $request): array
+	{
+		$filters = $request->validate([
+			'project_id' => 'nullable|integer|min:1|prohibits:project_ids',
+			'project_ids' => 'sometimes|array|min:1',
+			'project_ids.*' => 'required|integer|min:1|distinct',
+		]);
+
+		return $filters['project_ids'] ?? array_filter([$filters['project_id'] ?? null]);
+	}
+
 	//get leads 
     public function getLeads(Request $request): JsonResponse
 	{
@@ -44,6 +56,7 @@ class LeadController extends BaseController
 			'source_website' => 'nullable|string|max:255',
 			'visit_status' => 'nullable|string|max:255',
 		]);
+		$projectIds = $this->projectFilter($request);
 
 		try {
 			$user_id = $request->user_id;
@@ -56,7 +69,8 @@ class LeadController extends BaseController
 			$status = $request->get('status'); // new, active, etc
 			$startDate = $request->get('start_date');   
             $endDate = $request->get('end_date'); 
-			$query = $this->leadService->getLeads($request);
+			$query = $this->leadService->getLeads($request)
+				->when($projectIds, fn ($query) => $query->forProjects($projectIds));
 			if ($request->input('attention') === 'overdue') {
 				$query->forFollowUpMonitor('overdue', now());
 			}
@@ -349,8 +363,15 @@ class LeadController extends BaseController
 						], 403);
 					}
 				
+					if (!$request->has('project_id') && $request->has('projectId')) {
+						$request->merge(['project_id' => $request->input('projectId')]);
+					}
+					// Apps send the current project back with other edits; that is not a change.
+					$projectChanged = $request->has('project_id') && $request->input('project_id') != $lead->project_id;
+
 					// Validation
 					$validator = Validator::make($request->all(), [
+						'project_id' => ['sometimes', 'nullable', 'integer', ...($projectChanged ? [$user->leadProjectRule()] : [])],
 						'visitStatus' => ['sometimes', 'string', app(LeadEnumOptions::class)->rule('visit_status')],
 						'visitDate'   => [
 							'required_if:visitStatus,scheduled,re-visit-plan',
@@ -419,6 +440,12 @@ class LeadController extends BaseController
 						$lead->type = $request->type;
 					}
 
+					if ($projectChanged) {
+						$lead->project_name = $request->filled('project_id')
+							? app(\App\Services\LeadProjects::class)->nameFor($request->integer('project_id'))
+							: null;
+					}
+
 					if ($request->has('source_website')) {
 						$lead->source_website = $request->source_website;
 					}
@@ -470,6 +497,7 @@ class LeadController extends BaseController
 					}
 
 					foreach ([
+						'project_name' => 'Project',
 						'source_website' => 'Lead source',
 						'inventory' => 'Inventory',
 						'remarks' => 'Remarks',
@@ -668,6 +696,7 @@ class LeadController extends BaseController
 			'follow_up_date' => 'nullable|date',
 			'visit_status' => ['nullable', 'string', app(LeadEnumOptions::class)->rule('visit_status')],
 			'visit_date' => Lead::visitDateRules($request->input('visit_status')),
+			'project_id' => ['nullable', 'integer', $user->leadProjectRule()],
 
 			'notes' => 'nullable|string',
 			'source_website' => ['sometimes', 'nullable', 'string', app(LeadEnumOptions::class)->rule('source_website')],
@@ -690,6 +719,10 @@ class LeadController extends BaseController
 			: $user->id;
 		// Default to cold when the API does not provide a type.
 		$data['type'] = $data['type'] ?? 'cold';
+		if (!empty($data['project_id'])) {
+			$data['project_name'] = app(\App\Services\LeadProjects::class)->nameFor((int) $data['project_id']);
+		}
+		unset($data['project_id']);
 		$lead = Lead::create($data);
 		if ($request->filled('follow_up_date')) {
 
@@ -1143,6 +1176,7 @@ class LeadController extends BaseController
 			'visit_date' => ['nullable', 'date_format:Y-m-d'],
 			'per_page' => ['nullable', 'integer', 'min:1'],
 		]);
+		$projectIds = $this->projectFilter($request);
 
 		try {
 
@@ -1153,6 +1187,7 @@ class LeadController extends BaseController
 				: $user->id;
 
 			$query = Lead::with('assignedUser:id,name')
+				->when($projectIds, fn ($query) => $query->forProjects($projectIds))
 				->when($assignee !== null, fn ($query) => $query->where('assigned_to', $assignee));
 
 			if ($request->input('attention') === 'overdue') {
@@ -1181,7 +1216,7 @@ class LeadController extends BaseController
 				'status' => true,
 				'message' => 'Follow up leads list',
 				'data' => [
-					'leads' => $leads->items(),
+					'leads' => $leads->getCollection()->each->append('project_id'),
 					'current_page' => $leads->currentPage(),
 					'last_page' => $leads->lastPage(),
 					'total' => $leads->total(),
@@ -1206,6 +1241,7 @@ class LeadController extends BaseController
 			'window_hours' => 'sometimes|in:12',
 			'notification_id' => 'sometimes|required|integer|min:1',
 		]);
+		$projectIds = $this->projectFilter($request);
 		$user = $request->user('api');
 		$userId = $user->id;
 		$team = $user->canViewAllLeads();
@@ -1227,7 +1263,8 @@ class LeadController extends BaseController
 			$query = Lead::dueForFollowUp($from, isset($input['window_hours']) ? $from->addHours(12) : $from->addMinutes(30));
 		}
 
-		$leads = $query->when(!$overdue || !$team, fn ($query) => $query->where('assigned_to', $userId))
+		$leads = $query->when($projectIds, fn ($query) => $query->forProjects($projectIds))
+			->when(!$overdue || !$team, fn ($query) => $query->where('assigned_to', $userId))
 			->with([
 				'assignedUser', 'createdBy', 'updatedBy', 'subResponse.response',
                 'leadResponses' => fn ($responses) => $responses->visibleTo($request->user())->with('user')->latest()->take(2),

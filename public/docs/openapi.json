@@ -1078,7 +1078,7 @@
                     "type": "integer",
                     "minimum": 1,
                     "nullable": true,
-                    "description": "Optional ID from authenticated lead options. Omit or send null for no project."
+                    "description": "Project ID from GET /projects (or lead_projects[].project_id). Saved on the lead as its project name. Team members can only choose their assigned projects (422 otherwise). Omit or send null for no project."
                   }
                 },
                 "required": [
@@ -1102,7 +1102,7 @@
                   "properties": {
                     "status": { "type": "boolean" },
                     "message": { "type": "string" },
-                    "data": { "$ref": "#/components/schemas/Lead" }
+                    "data": { "$ref": "#/components/schemas/LeadResource" }
                   }
                 }
               }
@@ -1320,7 +1320,7 @@
               "type": "integer",
               "minimum": 1
             },
-            "description": "Filter by one visible project ID. Use either project_id or project_ids[]."
+            "description": "Filter by one project ID from GET /projects. Matches the leads' project name, ignoring case, spaces and hyphens. Use either project_id or project_ids[]."
           },
           {
             "in": "query",
@@ -1336,7 +1336,7 @@
               "minItems": 1,
               "uniqueItems": true
             },
-            "description": "Match any selected visible project. Repeat the parameter, e.g. project_ids[]=5&project_ids[]=8. Omit both filters to include leads without a project."
+            "description": "Match any selected project. Repeat the parameter, e.g. project_ids[]=5&project_ids[]=8. Omit both filters to include leads without a project."
           }
         ]
       }
@@ -1412,7 +1412,7 @@
               "type": "integer",
               "minimum": 1
             },
-            "description": "Filter by one visible project ID. Use either project_id or project_ids[]."
+            "description": "Filter by one project ID from GET /projects. Matches the leads' project name, ignoring case, spaces and hyphens. Use either project_id or project_ids[]."
           },
           {
             "in": "query",
@@ -1428,7 +1428,7 @@
               "minItems": 1,
               "uniqueItems": true
             },
-            "description": "Match any selected visible project. Repeat the parameter, e.g. project_ids[]=5&project_ids[]=8. Omit both filters to include leads without a project."
+            "description": "Match any selected project. Repeat the parameter, e.g. project_ids[]=5&project_ids[]=8. Omit both filters to include leads without a project."
           }
         ],
         "responses": {
@@ -1612,7 +1612,7 @@
               "type": "integer",
               "minimum": 1
             },
-            "description": "Filter by one visible project ID. Use either project_id or project_ids[]."
+            "description": "Filter by one project ID from GET /projects. Matches the leads' project name, ignoring case, spaces and hyphens. Use either project_id or project_ids[]."
           },
           {
             "in": "query",
@@ -1628,7 +1628,7 @@
               "minItems": 1,
               "uniqueItems": true
             },
-            "description": "Match any selected visible project. Repeat the parameter, e.g. project_ids[]=5&project_ids[]=8. Omit both filters to include leads without a project."
+            "description": "Match any selected project. Repeat the parameter, e.g. project_ids[]=5&project_ids[]=8. Omit both filters to include leads without a project."
           }
         ],
         "responses": {
@@ -2126,7 +2126,7 @@
               "type": "integer",
               "minimum": 1
             },
-            "description": "Filter by one visible project ID. Use either project_id or project_ids[]."
+            "description": "Filter by one project ID from GET /projects. Matches the leads' project name, ignoring case, spaces and hyphens. Use either project_id or project_ids[]."
           },
           {
             "in": "query",
@@ -2142,7 +2142,7 @@
               "minItems": 1,
               "uniqueItems": true
             },
-            "description": "Match any selected visible project. Repeat the parameter, e.g. project_ids[]=5&project_ids[]=8. Omit both filters to include leads without a project."
+            "description": "Match any selected project. Repeat the parameter, e.g. project_ids[]=5&project_ids[]=8. Omit both filters to include leads without a project."
           }
         ],
         "responses": {
@@ -2369,6 +2369,12 @@
                   },
                   "status": { "type": "string" },
                   "type": { "type": "string" },
+                  "project_id": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "nullable": true,
+                    "description": "New project ID from GET /projects (or lead_projects[].project_id); `projectId` is also accepted. Saved on the lead as its project name and recorded in the timeline. Omit it, or send the current ID, to keep the project; send null to remove it. Team members can only choose their assigned projects (422 otherwise)."
+                  },
                   "note": {
                     "type": "string",
                     "description": "Required for every update.",
@@ -2445,7 +2451,7 @@
                   "properties": {
                     "status": { "type": "boolean" },
                     "message": { "type": "string" },
-                    "data": { "$ref": "#/components/schemas/Lead" }
+                    "data": { "$ref": "#/components/schemas/LeadResource" }
                   }
                 }
               }
@@ -5152,7 +5158,7 @@
               "type": "integer",
               "minimum": 1
             },
-            "description": "Limit activity to one team project."
+            "description": "Limit activity to leads of one project."
           }
         ],
         "responses": {
@@ -6106,7 +6112,8 @@
             "type": "integer",
             "nullable": true
           },
-          "project_name": { "type": "string", "nullable": true, "description": "Lead page name exposed as the project name for lead-list consumers." }
+          "project_name": { "type": "string", "nullable": true, "description": "Lead page name exposed as the project name for lead-list consumers." },
+          "project_id": { "type": "integer", "nullable": true, "description": "ID of the project whose name matches project_name; null when there is none." }
         }
       },
       "LeadResource": {
@@ -6136,6 +6143,7 @@
             "example": { "id": 12, "name": "Anantara World" }
           },
           "project_name": { "type": "string", "nullable": true, "description": "Lead page name exposed as the project name for lead-list consumers." },
+          "project_id": { "type": "integer", "nullable": true, "description": "ID of the project whose name matches project_name; null when there is none." },
           "meta_app_name": { "type": "string", "nullable": true },
           "notes": {
             "type": "array",

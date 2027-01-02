@@ -22,7 +22,7 @@ class TeamManagementTest extends TestCase
         $payload = ['name' => 'South Team', 'project_id' => $project->id, 'team_lead_id' => $manager->id];
         $this->post(route('admin.teams.store'), $payload + ['members' => [$seller->id]])->assertSessionHasNoErrors();
         $team = Team::sole();
-        $buyer = Lead::create(['name' => 'Buyer', 'assigned_to' => $seller->id, 'project_id' => $project->id]);
+        $buyer = Lead::create(['name' => 'Buyer', 'assigned_to' => $seller->id, 'project_name' => $project->name]);
         $outside = Lead::create(['name' => 'Outside', 'assigned_to' => $seller->id]);
         foreach ([[$seller, $buyer, 'My call'], [$other, $buyer, 'Private call'], [$seller, $outside, 'Outside call']] as [$actor, $lead, $message]) {
             \App\Models\LeadTimelineEvent::create(['lead_id' => $lead->id, 'user_id' => $actor->id, 'event_type' => 'CALL', 'message' => $message]);
@@ -49,7 +49,7 @@ class TeamManagementTest extends TestCase
         $this->assertFalse($manager->canViewAllLeads());
         $this->deleteJson(route('lead-management.destroy', $buyer))->assertNotFound();
         $this->postJson(route('lead-management.update-field'), [
-            'id' => $buyer->id, 'field' => 'project_id', 'value' => null,
+            'id' => $buyer->id, 'field' => 'project_name', 'value' => null,
         ])->assertNotFound();
         $this->get($audio)->assertOk();
         $this->actingAs(User::role('super-admin')->first())->put(route('admin.teams.update', $team), $payload + ['members' => []])->assertSessionHasNoErrors();

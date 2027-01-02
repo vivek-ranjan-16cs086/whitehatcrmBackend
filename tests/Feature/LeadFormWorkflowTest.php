@@ -19,19 +19,55 @@ class LeadFormWorkflowTest extends TestCase
         $admin->assignRole(Role::findOrCreate('super-admin', 'web'));
         $first = Project::create(['name' => 'East', 'email' => 'east@example.test', 'phone' => '1234567890']);
         $second = Project::create(['name' => 'West', 'email' => 'west@example.test', 'phone' => '1234567890']);
-        $this->getJson('/api/v1/lead-options')->assertOk()->assertJsonCount(0, 'data.project_id.options');
-        $this->actingAs($admin, 'api')->getJson('/api/v1/lead-options')->assertOk()
-            ->assertJsonPath('data.project_id.options.0.value', $first->id)
-            ->assertJsonPath('data.project_id.options.1.label', 'West');
-        $id = $this->postJson('/api/v1/create-lead', ['name' => 'Buyer', 'project_id' => $first->id])
-            ->assertOk()->assertJsonPath('data.project_id', $first->id)->json('data.id');
+        // 'east' is how leads already spell this project, so the filters keep a single choice for it.
+        Lead::withoutEvents(fn () => Lead::create(['name' => 'Older', 'project_name' => 'east']));
+        $this->actingAs($admin, 'api');
+
+        $id = $this->postJson('/api/v1/create-lead', ['name' => 'Buyer', 'project_id' => $second->id])
+            ->assertOk()->assertJsonPath('data.project_id', $second->id)->json('data.id');
+        $this->assertDatabaseHas('leads', ['id' => $id, 'project_name' => 'West']);
         Lead::whereKey($id)->update(['status' => 'deactive', 'deactivate_reason' => 'Budget']);
-        $this->postJson("/api/v1/leads/update-lead-status/$id", ['note' => 'Changed project', 'project_id' => $second->id])
-            ->assertOk()->assertJsonPath('data.project_id', $second->id)->assertJsonPath('data.project_name', null)->assertJsonMissingPath('data.project');
-        $this->assertDatabaseHas('leads', ['id' => $id, 'project_id' => $second->id, 'deactivate_reason' => 'Budget']);
-        $this->postJson("/api/v1/leads/update-lead-status/$id", ['note' => 'Removed project', 'project_id' => null])
-            ->assertOk()->assertJsonPath('data.project_id', null);
-        $this->assertDatabaseHas('leads', ['id' => $id, 'project_id' => null]);
+        $url = "/api/v1/leads/update-lead-status/$id";
+
+        $this->postJson($url, ['note' => 'Changed project', 'project_id' => $first->id])
+            ->assertOk()->assertJsonPath('data.project_id', $first->id)->assertJsonPath('data.project.id', $first->id);
+        $this->assertDatabaseHas('leads', ['id' => $id, 'project_name' => 'east', 'deactivate_reason' => 'Budget']);
+        $this->assertDatabaseHas('lead_timeline_events', ['lead_id' => $id, 'message' => "Project: West to east\nNote: Changed project"]);
+
+        $this->postJson($url, ['note' => 'Same project', 'project_id' => $first->id])->assertOk();
+        $this->assertDatabaseHas('lead_timeline_events', ['lead_id' => $id, 'message' => 'Note: Same project']);
+        $this->postJson($url, ['note' => 'Not sent'])->assertOk()->assertJsonPath('data.project_id', $first->id);
+        $this->postJson($url, ['note' => 'Unknown', 'project_id' => 999])->assertUnprocessable()->assertJsonValidationErrors('project_id');
+        $this->postJson($url, ['note' => 'Other key', 'projectId' => $second->id])->assertOk()->assertJsonPath('data.project_id', $second->id);
+
+        $this->postJson($url, ['note' => 'Removed project', 'project_id' => null])
+            ->assertOk()->assertJsonPath('data.project_id', null)->assertJsonPath('data.project', null);
+        $this->assertDatabaseHas('leads', ['id' => $id, 'project_name' => null]);
+
+        // A name without a record reads as a null id; sending that back must not erase the name.
+        Lead::whereKey($id)->update(['project_name' => 'No Record']);
+        $this->postJson($url, ['note' => 'Echoed null', 'project_id' => null])->assertOk();
+        $this->assertDatabaseHas('leads', ['id' => $id, 'project_name' => 'No Record']);
+    }
+
+    public function test_team_member_can_keep_but_not_choose_a_project_outside_their_team(): void
+    {
+        $seller = User::factory()->create();
+        $seller->assignRole(Role::findOrCreate('Sales Person', 'web'));
+        $seller->givePermissionTo(\Spatie\Permission\Models\Permission::findOrCreate('edit.lead', 'web'));
+        [$own, $outside, $other] = collect(['Own', 'Outside', 'Other'])->map(fn ($name) => Project::create([
+            'name' => $name, 'email' => "$name@example.test", 'phone' => '1234567890', 'enable' => true,
+        ]));
+        \App\Models\Team::create(['name' => 'East', 'project_id' => $own->id])->members()->attach($seller);
+        $lead = Lead::create(['name' => 'Buyer', 'assigned_to' => $seller->id, 'project_name' => 'Outside', 'status' => 'active']);
+        $url = "/api/v1/leads/update-lead-status/$lead->id";
+        $this->actingAs($seller, 'api');
+
+        $this->postJson($url, ['note' => 'Kept', 'project_id' => $outside->id, 'type' => 'hot'])->assertOk();
+        $this->postJson($url, ['note' => 'Denied', 'project_id' => $other->id])->assertUnprocessable();
+        $this->assertSame('Outside', $lead->fresh()->project_name);
+        $this->postJson($url, ['note' => 'Allowed', 'project_id' => $own->id])->assertOk();
+        $this->assertSame('Own', $lead->fresh()->project_name);
     }
 
     public function test_add_and_edit_have_matching_fields_and_edit_locks_original_details(): void

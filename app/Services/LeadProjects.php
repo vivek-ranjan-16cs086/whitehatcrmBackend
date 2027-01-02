@@ -33,6 +33,28 @@ class LeadProjects
         return $attributes->get(self::IDS)[$this->key($name)] ?? null;
     }
 
+    /** How to store a chosen project on a lead: the spelling leads already use most, so filters keep one choice. */
+    public function nameFor(int $projectId): string
+    {
+        $name = Project::findOrFail($projectId)->name;
+
+        return Lead::whereNotNull('project_name')->where('project_name', '!=', '')
+            ->selectRaw('project_name, COUNT(*) as total')->groupBy('project_name')
+            ->orderByDesc('total')->orderBy('project_name')->pluck('project_name')
+            ->first(fn (string $used) => $this->key($used) === $this->key($name)) ?? $name;
+    }
+
+    /** Every spelling stored on leads that belongs to one of these projects. */
+    public function storedNames(array $projectIds): array
+    {
+        $projectIds = array_map('intval', $projectIds);
+
+        return Lead::withTrashed()->whereNotNull('project_name')->where('project_name', '!=', '')
+            ->distinct()->pluck('project_name')
+            ->filter(fn (string $name) => in_array($this->idFor((new Lead(['project_name' => $name]))->page_name), $projectIds, true))
+            ->values()->all();
+    }
+
     private function key(string $name): string
     {
         return Str::slug($name) ?: $name;

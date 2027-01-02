@@ -84,6 +84,17 @@ class Lead extends Model
             ->where(fn (Builder $open) => $open->whereNull('status')->orWhereNotIn('status', ['booked', 'deactive']));
     }
 
+    /** Leads hold a project name, so project ids are matched through it. */
+    public function scopeForProjects(Builder $query, array $projectIds): Builder
+    {
+        return $query->whereIn('leads.project_name', app(\App\Services\LeadProjects::class)->storedNames($projectIds));
+    }
+
+    public function getProjectIdAttribute(): ?int
+    {
+        return app(\App\Services\LeadProjects::class)->idFor($this->page_name);
+    }
+
     public function transferTo(?User $recipient, User $actor): void
     {
         $previous = $this->getRawOriginal('assigned_to');

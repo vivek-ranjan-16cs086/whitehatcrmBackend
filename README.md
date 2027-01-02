@@ -19,13 +19,13 @@ Every API change must include the corresponding [Swagger spec](public/docs/opena
 
 ### Filter leads by project
 
-Use the IDs from authenticated `GET /api/v1/lead-options` under `data.project_id.options[].value`.
+Use the IDs from authenticated `GET /api/v1/projects` (`data[].id` or `lead_projects[].project_id`). Leads store the project name, so an ID matches every lead whose project name is the same, ignoring case, spaces and hyphens. To change a lead's project, send `project_id` to `POST /api/v1/leads/update-lead-status/{id}`.
 The lead lists (`/api/v1/leads` and `/api/v1/get-leads`) and follow-up lists (`/api/v1/followup-leads` and `/api/v1/due_followup_leads`) accept either query format.
 
 - `GET /api/v1/leads?project_id=12&status=active`
 - `GET /api/v1/followup-leads?project_ids[]=12&project_ids[]=18`
 
-Use one format per request. Multiple IDs match any selected project the signed-in user can access. Lead permissions still apply. Totals and pagination reflect the filtered results. Omit both parameters to keep the usual list, including leads without a project.
+Use one format per request. Multiple IDs match any selected project. Lead permissions still apply. Totals and pagination reflect the filtered results. Omit both parameters to keep the usual list, including leads without a project.
 
 ## About Laravel
 

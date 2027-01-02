@@ -24,7 +24,7 @@ class ApiLeadAuthorizationTest extends TestCase
         $west = Project::create(['name' => 'West', 'phone' => '1234567890', 'email' => 'west@example.test', 'enable' => true]);
         $viewer->update(['project_id' => $east->id]);
         foreach ([[$viewer, $east], [$other, $east], [$viewer, $west], [$viewer, null]] as [$owner, $project]) {
-            Lead::create(['name' => 'Buyer', 'assigned_to' => $owner->id, 'status' => 'follow_up_expired', 'project_id' => $project?->id]);
+            Lead::create(['name' => 'Buyer', 'assigned_to' => $owner->id, 'status' => 'follow_up_expired', 'project_name' => $project?->name]);
         }
         $this->actingAs($viewer, 'api');
         foreach (['leads', 'get-leads', 'followup-leads', 'due_followup_leads'] as $route) {
@@ -32,7 +32,8 @@ class ApiLeadAuthorizationTest extends TestCase
             $total = in_array($route, ['leads', 'get-leads']) ? 'data.total_leads' : 'data.total';
             $this->getJson($url.$east->id)->assertOk()->assertJsonPath($total, 1)
                 ->assertJsonPath('data.leads.0.project_id', $east->id);
-            $this->getJson($url.$west->id)->assertOk()->assertJsonPath($total, 0);
+            $this->getJson($url.$west->id)->assertOk()->assertJsonPath($total, 1);
+            $this->getJson($url.'999')->assertOk()->assertJsonPath($total, 0);
         }
         $admin = $other->assignRole(Role::findOrCreate('super-admin', 'web'));
         $this->actingAs($admin, 'api')->getJson('/api/v1/leads?'.http_build_query([

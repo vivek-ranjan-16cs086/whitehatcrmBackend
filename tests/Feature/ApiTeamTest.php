@@ -41,8 +41,6 @@ class ApiTeamTest extends TestCase
         $this->getJson('/api/v1/teams')->assertOk()->assertJsonCount(1, 'data.teams.0.projects')
             ->assertJsonPath('data.teams.0.project.id', $second->id);
         $this->getJson('/api/v1/projects')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $second->id);
-        $this->getJson('/api/v1/lead-options')->assertOk()->assertJsonCount(1, 'data.project_id.options')
-            ->assertJsonPath('data.project_id.options.0.value', $second->id);
     }
 
     public function test_one_team_per_seller_and_project_access_within_that_team(): void
@@ -70,7 +68,7 @@ class ApiTeamTest extends TestCase
         $this->getJson('/api/v1/projects/'.$c->id)->assertNotFound();
         $this->getJson('/api/v1/teams')->assertOk()->assertJsonCount(2, 'data.teams.0.projects');
         foreach ([$a, $b, $c, $outside] as $project) {
-            Lead::create(['name' => 'Buyer', 'assigned_to' => $seller->id, 'project_id' => $project->id]);
+            Lead::create(['name' => 'Buyer', 'assigned_to' => $seller->id, 'project_name' => $project->name]);
         }
         $this->actingAs($manager, 'api')->getJson('/api/v1/projects')->assertOk()->assertJsonCount(3, 'data');
         $this->getJson("/api/v1/teams/$team->id/activity?tab=leads")->assertOk()->assertJsonPath('data.total', 2);
@@ -115,7 +113,7 @@ class ApiTeamTest extends TestCase
         $team = Team::create(['name' => 'East sales', 'project_id' => $project->id, 'team_lead_id' => $manager->id]);
         $otherTeam = Team::create(['name' => 'Private', 'project_id' => $project->id, 'team_lead_id' => $other->id]);
         $team->members()->attach($seller);
-        $lead = Lead::create(['name' => 'Buyer', 'project_id' => $project->id, 'assigned_to' => $seller->id]);
+        $lead = Lead::create(['name' => 'Buyer', 'project_name' => $project->name, 'assigned_to' => $seller->id]);
         $outside = Lead::create(['name' => 'Outside', 'assigned_to' => $seller->id]);
         foreach ([[$seller, $lead], [$other, $lead], [$seller, $outside]] as [$actor, $buyer]) {
             LeadTimelineEvent::create(['user_id' => $actor->id, 'lead_id' => $buyer->id, 'event_type' => 'CALL', 'message' => 'Called']);
@@ -149,6 +147,28 @@ class ApiTeamTest extends TestCase
         $team->members()->detach();
         $this->getJson($audio)->assertNotFound();
         $this->getJson($url)->assertJsonPath('data.total', 0);
+    }
+
+    public function test_team_recordings_and_project_filter_match_leads_by_project_name(): void
+    {
+        [$manager, $seller] = User::factory()->count(2)->create();
+        $project = Project::create(['name' => 'East Side', 'email' => 'east@example.test', 'phone' => '1234567890']);
+        $team = Team::create(['name' => 'East sales', 'project_id' => $project->id, 'team_lead_id' => $manager->id]);
+        $team->members()->attach($seller);
+        $path = 'call_recordings/example.mp3';
+        Storage::fake('public')->put($path, 'audio');
+        [$inside, $outside] = collect(['east-side', 'Elsewhere'])->map(fn ($name) => LeadResponse::create([
+            'lead_id' => Lead::create(['name' => $name, 'assigned_to' => $seller->id, 'project_name' => $name])->id,
+            'user_id' => $seller->id, 'note' => 'Called', 'call_recording' => $path,
+        ]));
+        $this->withToken(JWTAuth::fromUser($manager));
+
+        $this->getJson(route('api.teams.recording', [$team, $inside]))->assertOk();
+        $this->getJson(route('api.teams.recording', [$team, $outside]))->assertNotFound();
+        foreach (['leads', 'responses'] as $tab) {
+            $this->getJson("/api/v1/teams/$team->id/activity?tab=$tab&project_id=$project->id")->assertOk()
+                ->assertJsonPath('data.total', 1)->assertJsonPath('data.items.0.project_id', $project->id);
+        }
     }
 
     public function test_admin_manages_teams(): void
