@@ -99,11 +99,11 @@ class ApiHomeTest extends TestCase
         $this->assertSame(0, $cards['followups']);
         $this->assertSame(1, $cards['expired_leads']);
         $this->assertSame(2, $cards['weekly_visit_target']);
-        $this->assertSame(2, $cards['weekly_booking_target']);
+        $this->assertSame(2, $cards['monthly_booking_target']);
         Lead::create(['name' => 'Other project', 'assigned_to' => $agent->id, 'status' => 'booked']);
         $this->actingAs($admin, 'api')->getJson('/api/v1/counts')->assertOk()
             ->assertJsonPath('data.booked_leads', 3)
-            ->assertJsonPath('data.weekly_booking_target', 2);
+            ->assertJsonPath('data.monthly_booking_target', 2);
     }
 
     public function test_custom_team_viewer_gets_team_scope_from_permissions(): void

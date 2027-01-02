@@ -1059,6 +1059,8 @@ $lead->type = !empty($validated['type']) ? $validated['type'] : 'cold';
 			], 422);
 
 		} catch (\Exception $e) {
+			\Log::error('Admin lead create failed', ['error' => $e->getMessage()]);
+
 			return response()->json([
 				'status' => false,
 				'message' => 'Something went wrong while creating the lead.',

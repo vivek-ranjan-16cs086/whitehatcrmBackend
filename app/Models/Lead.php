@@ -31,7 +31,8 @@ class Lead extends Model
     {
         // A rescheduled, updated or transferred visit needs a fresh reminder.
         static::saving(function (Lead $lead) {
-            if ($lead->isDirty(['visit_status', 'visit_date', 'assigned_to'])) {
+            // Only when there is a stamp to clear, so saving still works if code is deployed before the migration.
+            if ($lead->visit_reminded_at !== null && $lead->isDirty(['visit_status', 'visit_date', 'assigned_to'])) {
                 $lead->visit_reminded_at = null;
             }
         });

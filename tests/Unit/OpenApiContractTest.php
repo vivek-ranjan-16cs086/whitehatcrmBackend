@@ -6,6 +6,29 @@ use PHPUnit\Framework\TestCase;
 
 class OpenApiContractTest extends TestCase
 {
+    /** json_decode keeps the last of two equal keys, but Swagger UI refuses the whole document. */
+    public function test_swagger_has_no_duplicated_keys(): void
+    {
+        preg_match_all('/"(?:[^"\\\\]++|\\\\.)*+"(\s*:)?|[{}]/', file_get_contents(__DIR__.'/../../public/docs/openapi.json'), $tokens, PREG_SET_ORDER);
+        $objects = $duplicates = [];
+        foreach ($tokens as $token) {
+            if ($token[0] === '{') {
+                $objects[] = [];
+            } elseif ($token[0] === '}') {
+                array_pop($objects);
+            } elseif (isset($token[1])) {
+                $key = rtrim(substr($token[0], 0, -strlen($token[1])));
+                $depth = count($objects) - 1;
+                if (isset($objects[$depth][$key])) {
+                    $duplicates[] = $key;
+                }
+                $objects[$depth][$key] = true;
+            }
+        }
+
+        $this->assertSame([], $duplicates);
+    }
+
     public function test_swagger_documents_lead_and_team_project_assignments(): void
     {
         $spec = json_decode(file_get_contents(__DIR__.'/../../public/docs/openapi.json'), true, 512, JSON_THROW_ON_ERROR);

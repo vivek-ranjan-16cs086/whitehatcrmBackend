@@ -98,29 +98,43 @@ class VisitReminderTest extends TestCase
         $this->assertNull(Lead::where('name', 'Undated')->value('visit_date'));
     }
 
+    public function test_leads_can_still_be_saved_before_the_visit_time_migration_has_run(): void
+    {
+        $migration = require database_path('migrations/2027_01_02_000001_add_visit_time_to_leads_table.php');
+        $migration->down();
+        $admin = User::factory()->create()->assignRole(Role::create(['name' => 'super-admin', 'guard_name' => 'web']));
+
+        $this->actingAs($admin, 'web')
+            ->postJson(route('lead-managment.store'), ['name' => 'Early', 'phone' => '1234567890', 'source_website' => 'facebook.com'])
+            ->assertOk();
+        Lead::where('name', 'Early')->firstOrFail()->update(['visit_status' => 'visited']);
+
+        $this->assertDatabaseHas('leads', ['name' => 'Early', 'visit_status' => 'visited']);
+    }
+
     public function test_target_cards_show_done_against_required_with_monthly_bookings(): void
     {
         $this->travelTo(now()->setDate(2027, 1, 20)->setTime(12, 0));
         $user = User::factory()->create();
         $project = Project::create(['name' => 'Sample', 'email' => 'sample@example.test', 'phone' => '1234567890']);
-        $target = fn (string $start, string $end, int $visits, int $bookings) => Target::create([
+        $target = fn (string $start, string $end, int $visits, int $bookings, string $status = 'active') => Target::create([
             'user_id' => $user->id, 'project_id' => $project->id, 'start_day' => $start, 'end_day' => $end,
-            'site_visited' => $visits, 'booking_set' => $bookings,
+            'site_visited' => $visits, 'booking_set' => $bookings, 'status' => $status,
         ]);
         $target('2027-01-18', '2027-01-24', 2, 2);
         $target('2027-01-04', '2027-01-10', 5, 1);
-        $target('2026-12-07', '2026-12-13', 9, 9);
+        $target('2026-12-07', '2026-12-13', 9, 9, 'completed');
 
         $cards = collect(app(DashboardMetrics::class)->forUser($user, now())['cards'])->keyBy('key');
-        $this->assertSame('0/2', $cards['weekly_visit_target']['display']);
-        $this->assertSame('0/3', $cards['weekly_booking_target']['display']);
-        $this->assertSame('Monthly Target (Booking)', $cards['weekly_booking_target']['label']);
+        $this->assertSame('0/7', $cards['weekly_visit_target']['display']);
+        $this->assertSame('0/3', $cards['monthly_booking_target']['display']);
+        $this->assertSame('Monthly Target (Booking)', $cards['monthly_booking_target']['label']);
 
         Lead::create(['name' => 'Visited', 'assigned_to' => $user->id, 'visit_status' => 'visited', 'visit_date' => '2027-01-24 18:00']);
         Lead::create(['name' => 'Booked', 'assigned_to' => $user->id, 'status' => 'booked']);
         $cards = collect(app(DashboardMetrics::class)->forUser($user, now())['cards'])->keyBy('key');
-        $this->assertSame('1/2', $cards['weekly_visit_target']['display']);
-        $this->assertSame('1/3', $cards['weekly_booking_target']['display']);
+        $this->assertSame('1/7', $cards['weekly_visit_target']['display']);
+        $this->assertSame('1/3', $cards['monthly_booking_target']['display']);
     }
 
     private function visit(User $user, $at): Lead

@@ -995,8 +995,8 @@
                         "performance_percentage": { "type": "number" },
                         "followup_percentage": { "type": "number" },
                         "unassigned_leads": { "type": "integer" },
-                        "weekly_visit_target": { "type": "integer", "description": "Visits done in the current target period." },
-                        "weekly_booking_target": { "type": "integer", "description": "Bookings in the current calendar month. The key name is historical." }
+                        "weekly_visit_target": { "type": "integer", "description": "Visits done within the periods of the targets marked active." },
+                        "monthly_booking_target": { "type": "integer", "description": "Bookings of the last 30 days. Replaces weekly_booking_target." }
                       }
                     }
                   }
@@ -1759,14 +1759,14 @@
                                   "expired_leads",
                                   "performance_percentage",
                                   "weekly_visit_target",
-                                  "weekly_booking_target"
+                                  "monthly_booking_target"
                                 ]
                               },
                               "label": { "type": "string" },
                               "value": { "type": "integer" },
                               "target": {
                                 "type": "integer",
-                                "description": "Required number. Present only on weekly_visit_target (site visits of the targets running today) and weekly_booking_target (bookings of the targets ending this calendar month). 0 when no target is set."
+                                "description": "Required number. Present only on weekly_visit_target (site visits) and monthly_booking_target (bookings), summed over every target marked active: all users for team viewers, otherwise your own. 0 when there is none. Visits done count within each target period; bookings done count booked leads created in the last 30 days."
                               },
                               "display": {
                                 "type": "string",
@@ -1980,34 +1980,6 @@
                             }
                           }
                         }
-                      },
-                      "properties": {
-                        "project_id": {
-                          "type": "object",
-                          "properties": {
-                            "description": {
-                              "type": "string",
-                              "example": "Project"
-                            },
-                            "options": {
-                              "type": "array",
-                              "items": {
-                                "type": "object",
-                                "properties": {
-                                  "value": {
-                                    "type": "integer",
-                                    "minimum": 1,
-                                    "example": 5
-                                  },
-                                  "label": {
-                                    "type": "string",
-                                    "example": "Apex Elyria"
-                                  }
-                                }
-                              }
-                            }
-                          }
-                        }
                       }
                     }
                   }
@@ -2016,8 +1988,7 @@
             }
           },
           "503": { "$ref": "#/components/responses/Http503" }
-        },
-        "description": "Authenticate to populate data.project_id.options. Anonymous requests receive an empty project list. Use the numeric value as project_id when creating, editing or filtering leads."
+        }
       }
     },
     "/lead-source": {
@@ -3257,7 +3228,7 @@
         ],
         "summary": "Get projects",
         "operationId": "getProjects",
-        "description": "Returns the project records the user can see in data, and the project names found on the leads the user can see in lead_projects.",
+        "description": "Returns the project records the user can see in data, and the project names found on the leads the user can see in lead_projects. Super admins see all projects. Other users see enabled projects within their access scope, including assigned projects for members and managed projects for team leads.",
         "parameters": [
           { "name": "search", "in": "query", "description": "Case-insensitive text match applied to both lists. Records match on name, plus email, phone and address for super admins. Lead names match on name or page_key.", "schema": { "type": "string", "maxLength": 255, "nullable": true }, "example": "apex" },
           { "name": "sort_by", "in": "query", "description": "name sorts both lists. created_at sorts data only. leads_count sorts lead_projects only. By default data is newest first and lead_projects is alphabetical.", "schema": { "type": "string", "enum": ["name", "created_at", "leads_count"] } },
@@ -3299,8 +3270,7 @@
           },
           "401": { "$ref": "#/components/responses/Http401" },
           "503": { "$ref": "#/components/responses/Http503" }
-        },
-        "description": "Super admins see all projects. Other users see enabled projects within their access scope, including assigned projects for members and managed projects for team leads."
+        }
       },
       "post": {
         "tags": [

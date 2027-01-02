@@ -6,6 +6,7 @@ use App\Models\Lead;
 use App\Models\Target;
 use App\Models\User;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
 
 class DashboardMetrics
@@ -35,7 +36,7 @@ class DashboardMetrics
         $conversion = $assigned > 0
             ? (int) round($assignedBooked / $assigned * 100)
             : 0;
-        [$visits, $visitTarget] = $this->weeklyVisits($user, $team, $now);
+        [$visits, $visitTarget] = $this->weeklyVisits($user, $team);
         [$bookings, $bookingTarget] = $this->monthlyBookings($user, $team, $now);
 
         $cards = [
@@ -49,8 +50,7 @@ class DashboardMetrics
             ['key' => 'performance_percentage', 'label' => 'Performance & Ranking', 'value' => $conversion],
             ['key' => 'weekly_visit_target', 'label' => 'Weekly Target (Visit)', 'value' => $visits,
                 'target' => $visitTarget, 'display' => "$visits/$visitTarget"],
-            // The key predates the monthly figure and is kept for existing clients.
-            ['key' => 'weekly_booking_target', 'label' => 'Monthly Target (Booking)', 'value' => $bookings,
+            ['key' => 'monthly_booking_target', 'label' => 'Monthly Target (Booking)', 'value' => $bookings,
                 'target' => $bookingTarget, 'display' => "$bookings/$bookingTarget"],
         ];
 
@@ -63,15 +63,10 @@ class DashboardMetrics
         ];
     }
 
-    /** Visits done against visits required, for the targets running today. */
-    private function weeklyVisits(User $user, bool $team, CarbonInterface $now): array
+    /** Visits done against visits required, over every target still marked active. */
+    private function weeklyVisits(User $user, bool $team): array
     {
-        $targets = Target::query()
-            ->where('status', 'active')
-            ->whereDate('start_day', '<=', $now->toDateString())
-            ->whereDate('end_day', '>=', $now->toDateString())
-            ->when(!$team, fn ($query) => $query->where('user_id', $user->id))
-            ->get(['user_id', 'start_day', 'end_day', 'site_visited']);
+        $targets = $this->activeTargets($user, $team);
 
         $done = 0;
         // Targets for several projects share a period; count each user's visits once.
@@ -86,23 +81,24 @@ class DashboardMetrics
         return [$done, (int) $targets->sum('site_visited')];
     }
 
-    /** Bookings this calendar month against the targets whose period ends in it. */
+    /** Bookings of the last 30 days against the bookings required by the active targets. */
     private function monthlyBookings(User $user, bool $team, CarbonInterface $now): array
     {
-        $start = Carbon::parse($now)->startOfMonth();
-        $end = Carbon::parse($now)->endOfMonth();
-        $targets = Target::query()
-            ->whereIn('status', ['active', 'completed'])
-            ->whereDate('end_day', '>=', $start->toDateString())
-            ->whereDate('end_day', '<=', $end->toDateString())
-            ->when(!$team, fn ($query) => $query->where('user_id', $user->id))
-            ->get(['user_id', 'booking_set']);
+        $targets = $this->activeTargets($user, $team);
 
         $done = Lead::whereIn('assigned_to', $team ? $targets->pluck('user_id')->unique()->all() : [$user->id])
             ->where('status', 'booked')
-            ->whereBetween('created_at', [$start, $end])
+            ->whereBetween('created_at', [Carbon::parse($now)->subDays(30), $now])
             ->count();
 
         return [$done, (int) $targets->sum('booking_set')];
+    }
+
+    private function activeTargets(User $user, bool $team): Collection
+    {
+        return Target::query()
+            ->where('status', 'active')
+            ->when(!$team, fn ($query) => $query->where('user_id', $user->id))
+            ->get(['user_id', 'start_day', 'end_day', 'site_visited', 'booking_set']);
     }
 }
