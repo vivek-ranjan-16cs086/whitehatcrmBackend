@@ -52,7 +52,7 @@ class Lead extends Model
             : $this->fromDateTime(Carbon::parse($value)->setTimezone(config('app.timezone')));
     }
 
-    public static function visitDateRules(?string $visitStatus): array
+    public static function visitDateRules(mixed $visitStatus): array
     {
         return in_array($visitStatus, self::SCHEDULED_VISIT_STATUSES, true)
             ? ['required', 'date', 'regex:/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/']

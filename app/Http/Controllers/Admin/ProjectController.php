@@ -31,8 +31,8 @@ class ProjectController extends Controller
     public function ajaxList(Request $request)
     {
         $draw = $request->draw;
-        $start = $request->start;
-        $length = $request->length;
+        $start = $request->integer('start');
+        $length = $request->integer('length', 25);
 
         $columnIndex = $request->order[0]['column'] ?? 0;
         $columnName = $request->columns[$columnIndex]['data'] ?? 'created_at';
@@ -155,7 +155,8 @@ class ProjectController extends Controller
      */
     public function edit(Project $project)
     {
-        return view('admin.projects.edit', compact('project'));
+        // Projects are edited in a dialog on the list.
+        return redirect()->route('admin.projects.index');
     }
 
     /**

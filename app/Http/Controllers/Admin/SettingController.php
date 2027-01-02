@@ -17,6 +17,11 @@ class SettingController extends Controller
 
     public function update(Request $request)
 	{
+		$request->validate([
+			'maintenance_mode' => 'required|boolean',
+			'maintenance_message' => 'nullable|string',
+		]);
+
 		$setting = Setting::first();
 
 		if (!$setting) {

@@ -22,6 +22,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator; 
 use Illuminate\Support\Facades\Artisan; 
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class LeadController extends BaseController
 {
@@ -153,7 +154,7 @@ class LeadController extends BaseController
     //	store leads from whitehat and 360
 	public function storeLead(Request $request, NotificationService $notificationService ): JsonResponse
 	{
-		if ($request->header('x-api-key') !== config('services.erp.key')) {
+		if (!config('services.erp.key') || $request->header('x-api-key') !== config('services.erp.key')) {
 			return response()->json([
 				'status' => false,
 				'message' => 'Unauthorized'
@@ -268,6 +269,8 @@ class LeadController extends BaseController
             
 			return $this->sendResponse('Lead stored successfully', $lead);
 
+		} catch (ValidationException $e) {
+			return $this->sendError('Validation failed', $e->errors(), 422);
 		} catch (\Exception $e) {
 			\Log::error('LEAD STORE FAILED', [
 				'error' => $e->getMessage(),
@@ -723,7 +726,9 @@ class LeadController extends BaseController
 			$data['project_name'] = app(\App\Services\LeadProjects::class)->nameFor((int) $data['project_id']);
 		}
 		unset($data['project_id']);
-		$lead = Lead::create($data);
+		$lead = new Lead($data);
+		$lead->notes = $data['notes'] ?? null;
+		$lead->save();
 		if ($request->filled('follow_up_date')) {
 
 			LeadTimelineEvent::create([
@@ -745,14 +750,13 @@ class LeadController extends BaseController
 	
 	public function shuffleLeads(Request $request, NotificationService $notificationService)
 	{
-		try {
-			// Validation
-			$validated = $request->validate([
-				'lead_ids'     => 'required|array',
-				'lead_ids.*'   => 'exists:leads,id',
-				'assigned_to'  => 'required|exists:users,id',
-			]);
+		$validated = $request->validate([
+			'lead_ids'     => 'required|array',
+			'lead_ids.*'   => 'exists:leads,id',
+			'assigned_to'  => 'required|exists:users,id',
+		]);
 
+		try {
 			$user = $request->user('api');
 			$leadIds = $validated['lead_ids'];
 			$assignedUserId = $validated['assigned_to'];

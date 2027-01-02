@@ -317,6 +317,8 @@ class EventController extends Controller
 		$request->validate([
 			'call_outcome' => 'required|string',
 			'note' => 'nullable|string',
+			// Recordings are served publicly, so only media may be stored.
+			'call_recording' => 'nullable|file|max:102400|mimetypes:audio/*,video/*,application/ogg,application/octet-stream',
 		]);
 
 		// file upload

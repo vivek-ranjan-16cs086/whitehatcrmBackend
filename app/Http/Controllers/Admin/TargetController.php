@@ -30,8 +30,8 @@ class TargetController extends Controller
     public function ajaxList(Request $request)
     {
         $draw = $request->draw;
-        $start = $request->start;
-        $length = $request->length;
+        $start = $request->integer('start');
+        $length = $request->integer('length', 25);
 
         $columnIndex = $request->order[0]['column'] ?? 0;
         $columnName = $request->columns[$columnIndex]['data'] ?? 'created_at';
@@ -190,6 +190,12 @@ class TargetController extends Controller
             "iTotalDisplayRecords" => $totalRecordswithFilter,
             "aaData" => $data_arr
         ]);
+    }
+
+    public function edit(Target $target)
+    {
+        // Targets are edited in a dialog on the list.
+        return redirect()->route('admin.targets.index');
     }
 
     private function targetData(Request $request): array

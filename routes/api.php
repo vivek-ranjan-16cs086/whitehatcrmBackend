@@ -17,9 +17,9 @@ Route::prefix('v1')->group(function () {
 
     Route::post('/sign-in', [AuthController::class, 'signIn']);
     Route::post('/sign-up', [AuthController::class, 'signUp']);
-    Route::post('/forgot-password',[AuthController::class,'forgotPassword']);
-    Route::post('/verify-otp',[AuthController::class,'verifyOtp']);
-    Route::post('/reset-password',[AuthController::class,'resetPassword']);
+    Route::post('/forgot-password',[AuthController::class,'forgotPassword'])->middleware('throttle:10,1');
+    Route::post('/verify-otp',[AuthController::class,'verifyOtp'])->middleware('throttle:10,1');
+    Route::post('/reset-password',[AuthController::class,'resetPassword'])->middleware('throttle:10,1');
     Route::post('/check-email', [AuthController::class, 'checkEmail']);	
 
     Route::middleware('auth:api')->group(function () {
@@ -39,7 +39,7 @@ Route::prefix('v1')->group(function () {
         Route::post('/refresh', [AuthController::class, 'refresh']);
         Route::get('/user', [AuthController::class, 'user']);
 		Route::post('/update-profile', [AuthController::class, 'updateProfile']);
-		Route::put('/users/{id}/change-status', [AuthController::class, 'changeStatus']);
+		Route::put('/users/{id}/change-status', [AuthController::class, 'changeStatus'])->middleware('super-admin');
         
         Route::post('/sidebar', [ApiController::class, 'getSidebar']);
 

@@ -9,6 +9,8 @@ use Illuminate\Http\Request;
 use App\Models\Response;
 use App\Models\SubResponse;
 use App\Imports\LeadsImport;
+use App\Exceptions\DuplicateLeadException;
+use Illuminate\Support\Facades\DB;
 use Maatwebsite\Excel\Facades\Excel;
 
 class ResponseController extends Controller
@@ -58,12 +60,20 @@ class ResponseController extends Controller
 				], 422);
 			}
 
-			Excel::import(new LeadsImport, $request->file('file'));
+			// All or nothing, so a corrected file can be uploaded again.
+			DB::transaction(fn () => Excel::import(new LeadsImport, $request->file('file')));
 
 			return response()->json([
 				'status' => true, 
 				'message' => 'Leads imported successfully.'
 			]);
+
+		} catch (DuplicateLeadException $e) {
+
+			return response()->json([
+				'status' => false,
+				'message' => $e->getMessage()
+			], 422);
 
 		} catch (\Exception $e) {
 

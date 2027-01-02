@@ -15,6 +15,7 @@ use App\Http\Resources\UserResource;
 use App\Models\Notification;
 use App\Models\Lead;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\Artisan;
 
 class ApiController extends BaseController
@@ -199,6 +200,10 @@ class ApiController extends BaseController
     {
         try {
             $user = User::find($id);
+
+            if (!$user) {
+                return $this->sendError('User not found', null, 404);
+            }
 
             $request->validate([
                 'email' => ['email', 'unique:users,email,' . $id],

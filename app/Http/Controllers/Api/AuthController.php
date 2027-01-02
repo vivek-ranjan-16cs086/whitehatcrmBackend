@@ -7,6 +7,7 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Str;
@@ -185,7 +186,7 @@ class AuthController extends BaseController
             'email' => 'required|email|exists:users,email'
         ]);
 
-        $otp = rand(100000, 999999);
+        $otp = random_int(100000, 999999);
         $token = Str::random(60);
 
         DB::table('password_reset_tokens')->updateOrInsert(
@@ -206,6 +207,13 @@ class AuthController extends BaseController
         ]);
     }
 
+    private const RESET_MINUTES = 15;
+
+    private function resetVerifiedKey(string $token): string
+    {
+        return 'password-reset-verified:'.hash('sha256', $token);
+    }
+
     public function verifyOtp(Request $request): JsonResponse
     {
         $request->validate([
@@ -216,11 +224,14 @@ class AuthController extends BaseController
         $record = DB::table('password_reset_tokens')
             ->where('email', $request->email)
             ->where('otp', $request->otp)
+            ->where('created_at', '>=', now()->subMinutes(self::RESET_MINUTES))
             ->first();
 
         if (!$record) {
             return $this->sendError('Invalid OTP', null, 400);
         }
+
+        Cache::put($this->resetVerifiedKey($record->token), true, now()->addMinutes(self::RESET_MINUTES));
 
         return $this->sendResponse('OTP verified');
     }
@@ -240,6 +251,11 @@ class AuthController extends BaseController
 
         if (!$record) {
             return $this->sendError('Invalid reset token', null, 400);
+        }
+
+        // forgot-password hands the token to whoever asks, so only the emailed OTP proves who they are.
+        if (!Cache::pull($this->resetVerifiedKey($record->token))) {
+            return $this->sendError('Verify the OTP sent to your email first.', null, 400);
         }
 
         User::where('email', $request->email)

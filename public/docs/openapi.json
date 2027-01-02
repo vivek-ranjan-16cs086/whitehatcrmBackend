@@ -2188,7 +2188,7 @@
         ],
         "summary": "Import leads from a spreadsheet",
         "operationId": "import",
-        "description": "Requires the `create.lead` permission.",
+        "description": "Requires the `create.lead` permission. Columns include name, phone, email, message, status, type, source_website, project_name, inventory, budget_min, budget_max and remarks. If any row is a duplicate phone number the response is 422 and nothing is imported.",
         "requestBody": {
           "required": true,
           "content": {
@@ -2329,6 +2329,7 @@
           "401": { "$ref": "#/components/responses/Http401" },
           "409": { "$ref": "#/components/responses/Http409" },
           "500": { "$ref": "#/components/responses/Http500" },
+          "422": { "$ref": "#/components/responses/Http422" },
           "503": { "$ref": "#/components/responses/Http503" }
         }
       }
@@ -2659,7 +2660,8 @@
                   },
                   "call_recording": {
                     "type": "string",
-                    "format": "binary"
+                    "format": "binary",
+                    "description": "Audio or video file, up to 100 MB. Other file types return 422."
                   }
                 },
                 "required": [
@@ -3639,7 +3641,7 @@
         ],
         "summary": "Reset password",
         "operationId": "resetPassword",
-        "description": "Supply the reset token and a matching `password_confirmation`.",
+        "description": "Call POST /verify-otp first; otherwise this returns 400. Supply the reset token and a matching `password_confirmation`.",
         "security": [],
         "requestBody": {
           "required": true,
@@ -3816,6 +3818,7 @@
           "401": { "$ref": "#/components/responses/Http401" },
           "403": { "$ref": "#/components/responses/Http403" },
           "500": { "$ref": "#/components/responses/Http500" },
+          "422": { "$ref": "#/components/responses/Http422" },
           "503": { "$ref": "#/components/responses/Http503" }
         }
       }
@@ -4392,7 +4395,8 @@
                   "end_day": {
                     "type": "string",
                     "format": "date"
-                  }
+                  },
+                  "status": { "type": "string", "enum": ["active", "completed", "pending"] }
                 }
               }
             }
@@ -4416,6 +4420,7 @@
           },
           "401": { "$ref": "#/components/responses/Http401" },
           "404": { "$ref": "#/components/responses/Http404" },
+          "422": { "$ref": "#/components/responses/Http422" },
           "503": { "$ref": "#/components/responses/Http503" }
         }
       },
@@ -4425,7 +4430,7 @@
         ],
         "summary": "Delete a target",
         "operationId": "destroy",
-        "description": "Unavailable in this backend. The route references the missing `TargetController::destroy` method.",
+        "description": "Users without team-wide lead access can delete only their own targets.",
         "parameters": [
           {
             "name": "id",
@@ -4438,15 +4443,22 @@
           }
         ],
         "responses": {
-          "401": { "$ref": "#/components/responses/Http401" },
-          "500": {
-            "description": "The registered controller action is missing.",
+          "200": {
+            "description": "Target deleted",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/Error" }
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "boolean" },
+                    "message": { "type": "string" }
+                  }
+                }
               }
             }
           },
+          "401": { "$ref": "#/components/responses/Http401" },
+          "404": { "$ref": "#/components/responses/Http404" },
           "503": { "$ref": "#/components/responses/Http503" }
         }
       }
@@ -5657,6 +5669,7 @@
         ],
         "summary": "Set the user's active status",
         "operationId": "userStatus",
+        "description": "Requires the `super-admin` role.",
         "parameters": [
           {
             "name": "id",
@@ -5715,6 +5728,72 @@
           "401": { "$ref": "#/components/responses/Http401" },
           "404": { "$ref": "#/components/responses/Http404" },
           "422": { "$ref": "#/components/responses/Http422" },
+          "403": { "$ref": "#/components/responses/Http403" },
+          "503": { "$ref": "#/components/responses/Http503" }
+        }
+      }
+    },
+    "/call-stats": {
+      "get": {
+        "tags": ["Lead activity"],
+        "summary": "Count a user's calls",
+        "operationId": "getCallStats",
+        "description": "Requires the `super-admin` role. Counts today unless both from and to are given.",
+        "parameters": [
+          { "name": "user_id", "in": "query", "required": true, "schema": { "type": "integer", "minimum": 1 } },
+          { "name": "lead_id", "in": "query", "schema": { "type": "integer", "minimum": 1 } },
+          { "name": "from", "in": "query", "schema": { "type": "string", "format": "date" } },
+          { "name": "to", "in": "query", "schema": { "type": "string", "format": "date" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Call count",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "user_id": { "type": "integer" },
+                        "lead_id": { "type": "integer", "nullable": true },
+                        "from": { "type": "string", "format": "date" },
+                        "to": { "type": "string", "format": "date" },
+                        "total_calls": { "type": "integer" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Http401" },
+          "403": { "$ref": "#/components/responses/Http403" },
+          "404": { "$ref": "#/components/responses/Http404" },
+          "422": { "$ref": "#/components/responses/Http422" },
+          "503": { "$ref": "#/components/responses/Http503" }
+        }
+      }
+    },
+    "/projects/{id}/documents/{document}": {
+      "get": {
+        "tags": ["Projects"],
+        "summary": "Download a project document",
+        "operationId": "downloadProjectDocument",
+        "description": "Use the brochure_url or price_list_url returned with a project. Limited to projects the user can open.",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } },
+          { "name": "document", "in": "path", "required": true, "schema": { "type": "string", "enum": ["brochure", "price_list"] } }
+        ],
+        "responses": {
+          "200": {
+            "description": "The file",
+            "content": { "application/octet-stream": { "schema": { "type": "string", "format": "binary" } } }
+          },
+          "401": { "$ref": "#/components/responses/Http401" },
+          "404": { "$ref": "#/components/responses/Http404" },
           "503": { "$ref": "#/components/responses/Http503" }
         }
       }
@@ -5726,6 +5805,7 @@
         ],
         "summary": "Verify a password reset code",
         "operationId": "verifyOtp",
+        "description": "The code works for 15 minutes after POST /forgot-password. Verifying it allows one POST /reset-password within the next 15 minutes. Limited to 10 requests a minute (429).",
         "security": [],
         "requestBody": {
           "required": true,

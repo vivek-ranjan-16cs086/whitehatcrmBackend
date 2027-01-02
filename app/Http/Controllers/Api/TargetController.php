@@ -172,7 +172,22 @@ class TargetController extends BaseController
             ], 404);
         }
 
-		$updates = $request->all();
+		$updates = $request->validate([
+			'user_id' => 'sometimes|required|integer|exists:users,id',
+			'project_id' => 'sometimes|required|integer|exists:projects,id',
+			'booking_set' => 'sometimes|required|integer|min:0',
+			'booking_done' => 'sometimes|nullable|integer|min:0',
+			'site_visited' => 'sometimes|required|integer|min:0',
+			'site_visited_done' => 'sometimes|nullable|integer|min:0',
+			'start_day' => 'sometimes|required|date',
+			'end_day' => ['sometimes', 'required', 'date', 'after_or_equal:'.($request->filled('start_day') ? 'start_day' : $target->start_day)],
+			'status' => 'sometimes|required|in:active,completed,pending',
+		]);
+		foreach (['booking_done', 'site_visited_done'] as $field) {
+			if (array_key_exists($field, $updates)) {
+				$updates[$field] ??= 0;
+			}
+		}
 		if (!$user->canViewAllLeads()) {
 			unset($updates['user_id']);
 		}
@@ -183,6 +198,27 @@ class TargetController extends BaseController
             'status' => true,
             'message' => 'Target updated successfully',
             'data' => $target
+        ]);
+    }
+
+    // DELETE TARGET
+    public function destroy($id)
+    {
+		$user = auth('api')->user();
+		$target = Target::when(!$user->canViewAllLeads(), fn ($query) => $query->where('user_id', $user->id))->find($id);
+
+        if (!$target) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Target not found'
+            ], 404);
+        }
+
+        $target->delete();
+
+        return response()->json([
+            'status' => true,
+            'message' => 'Target deleted successfully'
         ]);
     }
 }

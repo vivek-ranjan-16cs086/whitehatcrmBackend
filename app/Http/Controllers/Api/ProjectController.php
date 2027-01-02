@@ -137,7 +137,12 @@ class ProjectController extends BaseController
             ], 404);
         }
 
-        $request->validate(ProjectDocuments::RULES);
+        $request->validate([
+            'name' => 'sometimes|required|string|max:255',
+            'email' => 'sometimes|required|email|max:255',
+            'phone' => 'sometimes|required|string|max:20',
+            ...ProjectDocuments::RULES,
+        ]);
         $this->documents->save($project, $request->all());
 
         return response()->json([
